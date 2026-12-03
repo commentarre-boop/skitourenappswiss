@@ -8,9 +8,10 @@ import json, re, sys, os, subprocess, time, html, csv, gzip, io, urllib.request,
 from zoneinfo import ZoneInfo
 ZH = ZoneInfo('Europe/Zurich')
 from collections import defaultdict
+import tourfmt
 
 D = sys.argv[1] if len(sys.argv) > 1 else "out"
-tours = json.load(open(f"{D}/tours.json"))
+tours = tourfmt.load(f"{D}/tours.json")   # kompaktes Format, siehe tourfmt.py
 
 def get(url, timeout=90):
     for i in range(4):
@@ -244,10 +245,26 @@ def snow_stations():
             la, lo = float(r[ix["station_coordinates_wgs84_lat"]]), float(r[ix["station_coordinates_wgs84_lon"]])
             if 45.8 <= la <= 47.9 and 5.9 <= lo <= 10.6:   # ganze Schweiz
                 cands.append((r[ix["station_abbr"]].lower(), r[ix["station_name"]], la, lo, float(r[ix["station_height_masl"]] or 0)))
+        # Welche Stationen haben eine aktuelle Tagesdatei? (STAC-Katalog, seitenweise; spart Fehlversuche, z. B. Jungfraujoch)
+        recent, url = {}, "https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-nime/items?limit=100"
+        try:
+            for _ in range(20):
+                j = json.loads(get(url, timeout=60))
+                for it in j.get("features", []):
+                    href = next((a["href"] for k, a in it.get("assets", {}).items() if k.endswith("_d_recent.csv")), None)
+                    if href: recent[it["id"].lower()] = href
+                url = next((l["href"] for l in j.get("links", []) if l.get("rel") == "next"), None)
+                if not url: break
+        except Exception as e:
+            recent = {}; print("STAC-Katalog nicht lesbar, alle Stationen versuchen", e, file=sys.stderr)
+        if recent:
+            n0 = len(cands); cands = [c for c in cands if c[0] in recent]
+            print("MeteoSchweiz-Schneestationen mit Tagesdatei", len(cands), "von", n0)
         def one(c):
             abbr, name, la, lo, z = c
             try:
-                txt = get(f"https://data.geo.admin.ch/ch.meteoschweiz.ogd-nime/{abbr}/ogd-nime_{abbr}_d_recent.csv", timeout=40).decode("latin1").strip().splitlines()
+                href = recent.get(abbr) or f"https://data.geo.admin.ch/ch.meteoschweiz.ogd-nime/{abbr}/ogd-nime_{abbr}_d_recent.csv"
+                txt = get(href, timeout=40).decode("latin1").strip().splitlines()
                 h = txt[0].split(";"); k = h.index("hto000d0")
                 for line in reversed(txt[1:]):
                     v = line.split(";")
@@ -393,7 +410,29 @@ try:
 except Exception as e:
     print("Kammwind fehlgeschlagen", e, file=sys.stderr)
 
-cond = dict(generated=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), slf=slf, wx=wx, dav=dav,
+def pack_wx(w):
+    """Wetterpunkte spaltenweise packen (wx.pk = 1, halbiert die Datei): pro Punkt und Tag eine Liste
+    [Werte in der Reihenfolge von cols, q, hr, fa]. hr/fa: [erste Stunde, Breite, Werte ohne Stundenspalte …] bei lückenlosen
+    Stunden, sonst [-1, Breite inkl. Stunde, Zeilen …]. Ganzzahlige Werte ohne ".0". Die Seite entpackt beim Laden."""
+    num = lambda x: int(x) if isinstance(x, float) and x.is_integer() else x
+    first = ["wind", "windAvg", "gust", "dir", "t9", "tmax", "tmin", "pr", "prNight", "prDay", "pp", "sun", "low", "fl", "flMin"]
+    keys = {k for p in w["points"].values() for d in p.values() for k in d if k not in ("q", "hr", "fa")}
+    cols = [k for k in first if k in keys] + sorted(keys - set(first))
+    def rows(rs):
+        if not rs: return None
+        wd = len(rs[0])
+        if any(len(r) != wd for r in rs): rs = [r[:wd] + [None] * (wd - len(r)) for r in rs]
+        hs = [r[0] for r in rs]
+        if all(isinstance(h, int) for h in hs) and hs == list(range(hs[0], hs[0] + len(hs))):
+            return [hs[0], wd - 1] + [num(v) for r in rs for v in r[1:]]
+        return [-1, wd] + [num(v) for r in rs for v in r]
+    pts = {}
+    for pid, days in w["points"].items():
+        pts[pid] = {d: [num(v.get(k)) for k in cols] + [[num(x) for x in v["q"]] if v.get("q") else None, rows(v.get("hr")), rows(v.get("fa"))]
+                    for d, v in days.items()}
+    return {**{k: v for k, v in w.items() if k != "points"}, "pk": 1, "cols": cols, "points": pts}
+
+cond = dict(generated=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), slf=slf, wx=pack_wx(wx), dav=dav,
             snow=dict(cols=["name", "lat", "lon", "elev", "hs", "src", "date"], st=snow_st), snowmap=snowmap)
 tmp = f"{D}/conditions.json.tmp"
 json.dump(cond, open(tmp, "w"), ensure_ascii=False, separators=(",", ":"))

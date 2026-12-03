@@ -1,6 +1,6 @@
 # Skitouren-Planer (Web-App)
 
-Skitouren-Vorschläge für die ganze Schweiz (rund 1700 Touren aus der SAC-Skitourenkarte) nach Lawinenlage (SLF),
+Skitouren-Vorschläge für die ganze Schweiz (rund 1780 Touren aus der SAC-Skitourenkarte) nach Lawinenlage (SLF),
 Schnee (SLF-Schneekarte), Bergwetter mit Kammwind, Schwierigkeit (SAC) und Anfahrt (Fahrzeit ab gewähltem Ort oder
 GPS-Standort, wintergesperrte Pässe umfahren, Autoverlad berücksichtigt). Als App installierbar (PWA): im Browser öffnen
 und „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ wählen.
@@ -8,13 +8,16 @@ und „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ wählen.
 Wochenvorschau: heute und die nächsten 6 Tage. Ab dem 4. Tag als Vorschau markiert (≈ Punkte), mit der Chance auf
 Tourenwetter (trocken und Kammwind unter 40 km/h, aus den Unsicherheitsangaben der MeteoSchweiz-Lokalprognose) und der
 Bandbreite der Bewertung; Lawinen nach dem heutigen Bulletin, mit Hinweis bei erwartetem Neuschnee.
-Interaktive Übersichtskarte (Warnregionen nach Gefahrenstufe, alle passenden Touren, Top 10 mit Rang).
+Interaktive Übersichtskarte (Warnregionen nach Gefahrenstufe, alle passenden Touren, Top 10 mit Rang; zuschaltbar
+Skirouten, Hang ab 30° und Wildruhezonen; die gewählte Tour als Linie). Hinweis „Pulver wahrscheinlich“ bei mindestens
+15 cm Neuschnee, wenig Wind und Nullgradgrenze unter dem Gipfel.
 
 Pro Tour: Höhenprofil nach Hangneigung, steilste Stelle aus SAC-Grad und swisstopo-Hangneigungskarte, 3D-Geländeansicht
 (Landeskarte Winter/Sommer, Luftbild, Hangneigung ab 30°, SAC-Skirouten, Wildruhezonen), Hinweis auf Wildruhezonen und
 Wildschutzgebiete entlang der Route, Lawinen-Rosette (Expositionen und Höhen der Lawinenprobleme gegenüber der Tour),
 Bewertung der nächsten Tage im Vergleich, Tageslicht mit spätester Startzeit, ÖV-Anreise (nächster Halt, SBB-Fahrplan,
-erste Verbindung am Morgen), Abfahrtsvarianten aus den SAC-Daten, Direktlink zu Skitourenguru, GPX-Download der Route
+erste Verbindung am Morgen), Abfahrtsvarianten aus den SAC-Daten, Bahn-Varianten, Direktlink zu Skitourenguru, Websuche nach
+aktuellen Berichten (gipfelbuch.ch, hikr.org), GPX-Download der Route
 und Link zum Teilen.
 Die Suche findet jede Tour (Gipfel, Ausgangsort, Region) mit ihrer aktuellen Bewertung, auch ausserhalb der eigenen
 Filter. Touren lassen sich als Favoriten markieren und im Tourenbuch als gemacht eintragen (Datum, Notiz, Export als
