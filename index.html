@@ -122,12 +122,30 @@ input[type=range]:focus-visible::-moz-range-thumb{outline:3px solid var(--acc);o
 @media(min-width:900px){.listhead{margin-top:24px}}
 .listhead h2{margin:0;font-size:24px}
 .listhead span{color:var(--mut);font-size:14px}
-ol.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.card{border:1px solid var(--line);border-radius:14px;padding:14px 14px 10px;background:var(--bg);display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 12px;scroll-margin-top:12px}
+ol.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.card{border:1px solid var(--line);border-radius:14px;background:var(--bg);scroll-margin-top:12px}
+.chead{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:11px 14px;cursor:pointer;border-radius:13px}
+@media(hover:hover){.chead:hover{background:color-mix(in srgb,var(--panel) 70%,transparent)}}
+.card.open .chead{border-radius:13px 13px 0 0}
+.cmain{min-width:0}
+.card .ttl{display:block}
+.card .ttl h3{display:inline}
+.card .ttl .fav{vertical-align:middle;margin:-10px -6px -10px -2px}
+.sub{margin:3px 0 0;font-size:14px;line-height:1.45;color:var(--mut)}
+.sub b{color:var(--ink);font-weight:600;white-space:nowrap}
+.sub i{font-style:normal;margin:0 1px;opacity:.55}
+.sub .off{color:var(--mid);font-weight:600;white-space:nowrap}.sub .off.hard{color:var(--bad)}
+.cside{display:flex;align-items:center;gap:4px}
+.chev{width:20px;height:20px;color:var(--mut);flex:none}
+.card.open .chev{transform:rotate(180deg)}
+@media(prefers-reduced-motion:no-preference){.chev{transition:transform .2s}}
+.cbody{padding:0 14px 10px 56px;border-top:1px solid var(--line)}
+.cbody[hidden]{display:none}
+.reg{font-size:13px;color:var(--mut);margin:10px 0 0}
 .card.sel{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
-.rank{font-family:Archivo,sans-serif;font-stretch:80%;font-size:26px;font-weight:800;line-height:1;color:var(--mut);padding-top:2px}
+.rank{font-family:Archivo,sans-serif;font-stretch:80%;font-size:24px;font-weight:800;line-height:1;color:var(--mut);align-self:start;padding-top:3px}
 .ttl{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
-.ttl h3{margin:0;font-size:22px;line-height:1.1;font-weight:750}
+.ttl h3{margin:0;font-size:20px;line-height:1.15;font-weight:750}
 .ttl h3 button{padding-block:6px;margin-block:-6px}
 .ttl button{all:unset;cursor:pointer}
 .ttl button:focus-visible{outline:2px solid var(--acc)}
@@ -135,20 +153,21 @@ ol.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .route{font-size:14px;color:var(--ink);margin-top:1px}
 .facts{font-size:14px;color:var(--mut);margin-top:3px;display:flex;flex-wrap:wrap;gap:2px 12px}
 .facts b{color:var(--ink);font-weight:600;white-space:nowrap}
-.score{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;border:4px solid currentColor;font-family:Archivo,sans-serif;font-stretch:80%;font-weight:800;font-size:22px;line-height:1}
+.score{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;border:4px solid currentColor;flex:none;font-family:Archivo,sans-serif;font-stretch:80%;font-weight:800;font-size:22px;line-height:1}
 .score.good{color:var(--good)}.score.mid{color:var(--mid)}.score.bad{color:var(--bad)}
+.card .score{width:46px;height:46px;font-size:19px;border-width:3px}
 .best .score{background:#fff;border-color:#fff}
 .best .score.good{color:#0f7b53}.best .score.mid{color:#b45f00}.best .score.bad{color:#c2261e}
-.chips{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:1.25;padding:5px 9px;border-radius:14px;background:var(--panel);border:1px solid var(--line);max-width:100%}
 .chip.dg{border:0;color:#111;font-weight:600}
 .chip.warn{background:color-mix(in srgb,var(--mid) 14%,var(--bg));border-color:color-mix(in srgb,var(--mid) 45%,var(--bg))}
 .chip.alert{background:color-mix(in srgb,var(--bad) 13%,var(--bg));border-color:color-mix(in srgb,var(--bad) 45%,var(--bg))}
 .arrow{display:inline-block;font-size:12px;line-height:1}
-.why{grid-column:2/-1;font-size:14px;margin:8px 0 2px;color:var(--ink)}
+.why{font-size:14px;margin:8px 0 2px;color:var(--ink)}
 .why .v{font-weight:600}
 .v.good{color:var(--good)}.v.mid{color:var(--mid)}.v.bad{color:var(--bad)}
-details.more{grid-column:1/-1;margin-top:4px;border-top:1px solid var(--line)}
+details.more{margin-top:6px;border-top:1px solid var(--line)}
 details.more>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--acc);padding:10px 0 8px;list-style-position:inside}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 22px;padding:6px 0 10px;font-size:14px}
 .dgrid h4{margin:0 0 4px;font-size:14px}
@@ -203,12 +222,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
  input[type=range]{width:100%}
  .dual{width:100%}
  .g.gdrive{flex:1 1 100%}
- .card{grid-template-columns:26px minmax(0,1fr) auto;padding:12px 12px 8px;gap:2px 8px}
- .rank{font-size:22px}
- .ttl h3{font-size:20px}
- .score{width:46px;height:46px;font-size:19px;border-width:3px}
- .chips{grid-column:1/-1}
- .why{grid-column:1/-1}
+ .chead{grid-template-columns:22px minmax(0,1fr) auto;gap:0 10px;padding:10px 12px}
+ .rank{font-size:20px}
+ .ttl h3{font-size:18px}
+ .card .score{width:42px;height:42px;font-size:17px}
+ .chev{width:18px;height:18px}
+ .cbody{padding:0 12px 8px}
+ .best .score{width:46px;height:46px;font-size:19px;border-width:3px}
  table{font-size:13px}th,td{padding:6px 5px}
 }
 @media(prefers-reduced-motion:no-preference){.card{transition:border-color .2s,box-shadow .2s}}
@@ -216,11 +236,11 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .fav,.ttl .fav{all:unset;cursor:pointer;font-size:22px;line-height:1;color:var(--mut);border-radius:8px;align-self:center;display:inline-grid;place-items:center;min-width:40px;min-height:40px;margin:-9px -6px -9px -8px}
 .fav[aria-pressed=true]{color:#e8a400}
 .fav:focus-visible{outline:2px solid var(--acc);outline-offset:-4px}
-.acts{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .act{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);color:var(--acc);border-radius:10px;padding:6px 12px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
 .act:hover{background:var(--panel2)}
 .act svg{width:16px;height:16px;flex:none}
-@media(max-width:600px){.acts{grid-column:1/-1}.act{flex:1 1 auto;justify-content:center}}
+@media(max-width:600px){.act{flex:1 1 auto;justify-content:center}}
 .listtools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
 .tsearch{position:relative;flex:1 1 260px;max-width:440px}
 .tsearch input{padding-left:40px}
@@ -386,6 +406,7 @@ const S = {loc:null, day:0, dayIso:null, lvl:2, drive:120, minH:0, maxH:H_MAX, m
   fav:[], favOnly:false, gps:null, base3d:'winter', lay3d:{slope:true, ski:true, wild:true}};
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(S, s, {w:{...DEF_W, ...(s.wv === W_VER ? (s.w || {}) : {})}, sel:null, all:false, more:false}); } catch(e) {}
 if (!Array.isArray(S.fav)) S.fav = [];
+S.open = new Set();   // aufgeklappte Touren (nur für diese Sitzung)
 for (const [k, lo, hi, d] of [['minH', 0, H_MAX, 0], ['maxH', 0, H_MAX, H_MAX], ['minHm', 0, HM_MAX, 0], ['maxHm', 0, HM_MAX, HM_MAX]]) if (!(S[k] >= lo && S[k] <= hi)) S[k] = d;
 if (S.minH > S.maxH) S.maxH = H_MAX; if (S.minHm > S.maxHm) S.maxHm = HM_MAX;
 if (!S.lay3d || typeof S.lay3d !== 'object') S.lay3d = {slope:true, ski:true, wild:true};
@@ -970,27 +991,50 @@ function fillProfiles() {
   document.querySelectorAll('[data-prof]').forEach(el => { const t = T.find(x => x.id === el.dataset.prof); if (t) el.innerHTML = profileHTML(t); });
 }
 function cardHTML(r, i) {
+  const {t} = r, open = S.open.has(t.id), fav = S.fav.includes(t.id);
+  const drive = r.noLoc ? 'Anfahrt: Standort wählen' : `<b>${fmtMin(r.tr)}</b> ab ${esc(locLabel())}${t.lift ? ' + Bahn' : ''}`;
+  const off = r.tooHard ? ['über deinem Niveau', ' hard'] : r.far ? ['Anfahrt zu lang', ''] : r.short ? ['kürzer als gewünscht', ''] : r.long ? ['länger als gewünscht', ''] : null;
+  const sub = [esc(t.route), `<b>${t.elev} m</b>`, `<b>${t.ascent} Hm</b>`, `<b>${esc(t.grade)}</b>`, t.time ? `<b>${esc(fmtT(t.time))}</b>` : '', drive]
+    .filter(Boolean).join('&nbsp;<i aria-hidden="true">·</i> ') + (off ? `&nbsp;<i aria-hidden="true">·</i> <span class="off${off[1]}">${off[0]}</span>` : '');
+  return `<li class="card${S.sel === t.id ? ' sel' : ''}${open ? ' open' : ''}" id="c_${t.id}" data-id="${t.id}">
+    <div class="chead" data-head="${t.id}">
+      ${i == null ? '<div class="rank num na" title="Nicht in deiner Rangliste (Filter)">–</div>' : `<div class="rank num">${i + 1}</div>`}
+      <div class="cmain">
+        <div class="ttl"><h3><button type="button" data-tog="${t.id}" aria-expanded="${open}" aria-controls="cb_${t.id}">${esc(t.name)}</button></h3><button class="fav" type="button" data-fav="${t.id}" aria-pressed="${fav}" aria-label="${fav ? 'Aus Favoriten entfernen' : 'Als Favorit merken'}" title="${fav ? 'Favorit' : 'Merken'}">${fav ? '★' : '☆'}</button></div>
+        <p class="sub">${sub}</p>
+      </div>
+      <div class="cside"><div class="score ${r.verdict}" title="Gesamtwertung von 100">${r.tot}</div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+    </div>
+    <div class="cbody" id="cb_${t.id}"${open ? '' : ' hidden'}>${open ? bodyHTML(r) : ''}</div>
+  </li>`;
+}
+/* Aufgeklappter Teil einer Tour: Hinweise, Begründung, Knöpfe, Details (wird erst beim Aufklappen erzeugt) */
+function bodyHTML(r) {
   const {t} = r;
   const avChips = r.av.chips.map(([txt, cls]) => `<span class="chip ${cls}">${esc(txt)}</span>`).join('');
   const wxCh = r.wx.chips.concat(r.sn.chips).map(([txt, cls]) => `<span class="chip ${cls}">${esc(txt)}</span>`).join('');
-  const bday = bulletinDay(), day = DAYS[S.day];
-  const prog = day > bday ? `<span class="chip warn" title="Das Bulletin für diesen Tag erscheint am Vorabend um 17 Uhr">Lawinen: Bulletin vom Vortag</span>` : '';
-  const fav = S.fav.includes(t.id);
-  const drive = r.noLoc ? '<span>Anfahrt: Standort wählen</span>' : `<span><b>${fmtMin(r.tr)}</b> ab ${esc(locLabel())}${t.lift ? ' + Bahn' : ''}</span>`;
+  const prog = DAYS[S.day] > bulletinDay() ? `<span class="chip warn" title="Das Bulletin für diesen Tag erscheint am Vorabend um 17 Uhr">Lawinen: Bulletin vom Vortag</span>` : '';
   const steep = t.steep && t.steep[2] >= 60 ? `<span class="chip warn" title="swisstopo-Hangneigungskarte entlang der SAC-Linie">Steilstellen: ${t.steep[2]} m ab 40°${t.steep[3] >= 30 ? `, ${t.steep[3]} m ab 45°` : ''}</span>` : '';
-  return `<li class="card${S.sel === t.id ? ' sel' : ''}" id="c_${t.id}" data-id="${t.id}">
-    ${i == null ? '<div class="rank num na" title="Nicht in deiner Rangliste (Filter)">–</div>' : `<div class="rank num">${i + 1}</div>`}
-    <div>
-      <div class="ttl"><h3><button type="button" data-pick="${t.id}">${esc(t.name)}</button></h3><button class="fav" type="button" data-fav="${t.id}" aria-pressed="${fav}" aria-label="${fav ? 'Aus Favoriten entfernen' : 'Als Favorit merken'}" title="${fav ? 'Favorit' : 'Merken'}">${fav ? '★' : '☆'}</button><span>${esc(t.regionName || '')}</span></div>
-      <div class="route">${esc(t.route)}</div>
-      <div class="facts"><b>${t.elev} m</b><b>${t.ascent} Hm</b><b>${esc(t.grade)}</b>${t.time ? `<b>${esc(fmtT(t.time))}</b>` : ''}${drive}</div>
-    </div>
-    <div class="score ${r.verdict}" title="Gesamtwertung von 100">${r.tot}</div>
+  return `${t.regionName ? `<p class="reg">SLF-Region ${esc(t.regionName)}</p>` : ''}
     <div class="chips">${dangerChip(r.av)}${prog}${snowChip(r.sn)}${windChip(r.wx)}${wxChips(r.wx)}${steep}${avChips}${wxCh}${t.lift ? `<span class="chip warn">Bahn (${esc(t.lift)}): Öffnungszeiten prüfen</span>` : ''}${wildChip(t)}${r.tooHard ? '<span class="chip alert">Über deinem Niveau</span>' : ''}${r.far ? '<span class="chip warn">Ausserhalb Anfahrtslimit</span>' : ''}${r.short ? '<span class="chip">Kürzer als gewünscht</span>' : r.long ? '<span class="chip">Länger als gewünscht</span>' : ''}</div>
     <p class="why">${whyLine(r)}</p>
     <div class="acts">${LIVE_OK ? `<button class="act" type="button" data-3d="${t.id}">${ICON3D}3D-Gelände</button>` : `<a class="act" href="${map3dUrl(t)}">${ICON3D}3D-Karte</a>`}<a class="act" href="${esc(guruUrl(t))}">${ICONG}Skitourenguru</a>${t.sac && /^https:\/\/www\.sac-cas\.ch\//.test(t.sac) ? `<a class="act" href="${esc(t.sac)}">${ICONS}SAC-Route</a>` : ''}${LIVE_OK ? `<button class="act" type="button" data-gpx="${t.id}">${ICONDL}GPX</button>` : ''}${shareBase() ? `<button class="act" type="button" data-share="${t.id}">${ICONSH}Teilen</button>` : ''}</div>
-    <details class="more"><summary>Details: Höhenprofil, Bulletin, Schnee, Wind pro Stunde</summary>${detailsHTML(r)}</details>
-  </li>`;
+    <details class="more"><summary>Details: Höhenprofil, Bulletin, Schnee, Wind pro Stunde</summary>${detailsHTML(r)}</details>`;
+}
+function toggleCard(id, force) {
+  const c = document.getElementById('c_' + id); if (!c) return false;
+  const open = force ?? !S.open.has(id), body = c.querySelector('.cbody');
+  if (open) S.open.add(id); else S.open.delete(id);
+  if (open && !body.childElementCount) { const r = RES.find(x => x.t.id === id); if (r) body.innerHTML = bodyHTML(r); }
+  body.hidden = !open;
+  c.classList.toggle('open', open);
+  c.querySelector('[data-tog]').setAttribute('aria-expanded', String(open));
+  return open;
+}
+function markSel(id) {
+  S.sel = id;
+  document.querySelectorAll('.card').forEach(c => c.classList.toggle('sel', c.dataset.id === S.sel));
+  drawn && drawn();
 }
 const ICONDL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 const ICONSH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
@@ -1259,15 +1303,15 @@ $('#list').addEventListener('click', e => {
   if (gx) { saveGpx(T.find(x => x.id === gx.dataset.gpx)); return; }
   const sh = e.target.closest('[data-share]');
   if (sh) { shareTour(T.find(x => x.id === sh.dataset.share)); return; }
-  const b = e.target.closest('[data-pick]'); if (!b) return;
-  select(b.dataset.pick, false);
+  if (e.target.closest('a, .cbody')) return;   // Links und aufgeklappter Teil: kein Zuklappen
+  const h = e.target.closest('[data-head]'); if (!h) return;
+  const id = h.dataset.head;
+  if (toggleCard(id)) markSel(id); else if (S.sel === id) markSel(null);
 });
 function select(id, scroll) {
   if (!document.getElementById('c_' + id)) { S.more = true; S.favOnly = false; if (S.q) { S.q = ''; $('#q').value = ''; } S.all = S.all || RES.find(r => r.t.id === id)?.hidden; update(); }
-  S.sel = S.sel === id && !scroll ? null : id;
-  document.querySelectorAll('.card').forEach(c => c.classList.toggle('sel', c.dataset.id === S.sel));
-  drawn && drawn();
-  if (scroll && S.sel) { const c = document.getElementById('c_' + id); if (c) c.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'center'}); }
+  toggleCard(id, true); markSel(id);
+  if (scroll) { const c = document.getElementById('c_' + id); if (c) c.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'center'}); }
 }
 
 /* ---------- Bergwetter ---------- */
