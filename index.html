@@ -53,12 +53,19 @@ button{font:inherit;color:inherit}
 .gpsbtn{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 12px;min-height:44px;cursor:pointer;font-size:15px;white-space:nowrap;color:var(--acc);font-weight:600}
 .locrow{display:flex;gap:8px;align-items:stretch}
 .ctlband{background:var(--panel);border-bottom:1px solid var(--line);padding-block:14px}
-.ctl{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end}
-.g{display:grid;gap:5px}
+[hidden]{display:none!important}
+/* Eingaben: Raster mit gleich breiten Spalten, Beschriftungen oben bündig; Tag über drei Spalten */
+.ctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-flow:row dense;gap:18px 24px;align-items:start}
+.g{display:grid;gap:6px;align-content:start;min-width:0}
+.g>.seg{justify-self:start;max-width:100%}
+.g>.note{margin:0;font-size:13px;line-height:1.4;max-width:40ch}
+.gday{grid-column:1/-1}
+@media(min-width:840px){.gday{grid-column:span 3}}
+#notifyG{grid-column:span 2}
+.g input[type=range],.g .dual{width:100%;max-width:260px}
 .lbl,.g>label{font-size:13px;font-weight:600;color:var(--mut)}
 .g>label b{color:var(--ink)}
-.ac{position:relative;width:min(300px,100%)}
-.gloc{flex:1 1 220px;max-width:260px}
+.ac{position:relative;flex:1 1 auto;min-width:0}
 .ctlsum{display:none}
 input[type=text],input[type=search]{width:100%;font:16px Inter,sans-serif;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
 input[type=text]:focus,input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
@@ -163,8 +170,11 @@ ol.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .cbody[hidden]{display:none}
 .reg{font-size:13px;color:var(--mut);margin:10px 0 0}
 .plan{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:14px}
-.dsrow{display:flex;flex-wrap:wrap;gap:6px}
-.dsc{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;cursor:pointer}
+.plan{container-type:inline-size}
+.dsrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@container (min-width:440px){.dsrow{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.dsc{display:grid;justify-items:center;align-content:center;gap:1px;min-height:52px;padding:5px 4px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;line-height:1.2;cursor:pointer}
+.dsc .dv{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 4px}
 .dsc b{font-family:Archivo,sans-serif;font-stretch:80%;font-size:17px}
 .dsc.good b{color:var(--good)}.dsc.mid b{color:var(--mid)}.dsc.bad b{color:var(--bad)}
 .dsc[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);cursor:default}
@@ -253,17 +263,15 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .foot{font-size:13px;color:var(--mut);padding-block:0 32px}
 .loading{padding:40px 0;color:var(--mut)}
 @media(max-width:600px){
- .ctl{gap:12px}
- .gloc{max-width:none;flex-basis:100%}.ac{width:100%}
+ .ctl{grid-template-columns:minmax(0,1fr);gap:16px}
+ .gday,#notifyG{grid-column:auto}
+ .g input[type=range],.g .dual{max-width:none}
  .ctlsum{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;background:none;padding:0;min-height:44px;text-align:left;cursor:pointer;font-size:15px;color:var(--ink)}
  .ctlsum b{font-weight:600}
  .ctlsum span:first-child{min-width:0}
  .ctlsum span:last-child{color:var(--acc);font-weight:600;white-space:nowrap;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 14px;min-height:40px;display:inline-flex;align-items:center;flex:none}
  .ctlband.fold .ctl,.ctlband.fold .weights{display:none}
  .ctlband:not(.fold) .ctlsum{margin-bottom:10px}
- input[type=range]{width:100%}
- .dual{width:100%}
- .g.gdrive{flex:1 1 100%}
  .chead{grid-template-columns:22px minmax(0,1fr) auto;gap:0 10px;padding:10px 12px}
  .rank{font-size:20px}
  .ttl h3{font-size:18px}
@@ -299,8 +307,12 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .hint{background:color-mix(in srgb,var(--acc) 10%,var(--bg));border:1px solid color-mix(in srgb,var(--acc) 35%,var(--bg));border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px}
 .hint b{color:var(--acc)}
 /* Wochenvorschau */
-#day{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:thin;position:relative;-webkit-overflow-scrolling:touch}
-#day button{flex:0 0 auto}
+#day{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:3px}
+#day::-webkit-scrollbar{display:none}
+#day button{flex:0 0 auto;scroll-snap-align:start}
+#day.fr{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+#day.fl{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px);mask-image:linear-gradient(to right,transparent,#000 36px)}
+#day.fl.fr{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
 .seg button.pv{outline:1px dashed color-mix(in srgb,var(--mut) 70%,transparent);outline-offset:-3px}
 .seg button.pv[aria-pressed=true]{outline-color:rgba(255,255,255,.7)}
 .score.pv{border-style:dashed;font-size:17px;letter-spacing:-.5px}
@@ -309,6 +321,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .dsc small.ch{color:var(--mut);font-weight:500}
 .pvc{color:var(--mut)}
 .pow{color:var(--pow);font-weight:650}
+.sub .gl{color:var(--mid);font-weight:650}
 .chip.pow{background:color-mix(in srgb,var(--pow) 12%,var(--bg));border-color:color-mix(in srgb,var(--pow) 45%,var(--bg));color:var(--fg)}
 .pvbox{margin:10px 0 0;padding:9px 12px;border-radius:12px;border:1px dashed color-mix(in srgb,var(--acc) 55%,var(--bg));background:color-mix(in srgb,var(--acc) 6%,var(--bg));font-size:14px}
 .hint.pvh{border-style:dashed}
@@ -386,11 +399,12 @@ body.noscroll{overflow:hidden}
           <button class="gpsbtn" id="gps" type="button" hidden>GPS</button>
         </div>
       </div>
-      <div class="g"><span class="lbl" id="dayL">Tag</span><div class="seg" id="day" role="group" aria-labelledby="dayL"></div></div>
+      <div class="g gday"><span class="lbl" id="dayL">Tag</span><div class="seg" id="day" role="group" aria-labelledby="dayL"></div></div>
       <div class="g"><span class="lbl" id="lvlL">Mein Niveau (SAC-Skala)</span><div class="seg" id="lvl" role="group" aria-labelledby="lvlL"></div></div>
-      <div class="g gdrive"><label for="drive">Max. Anfahrt mit dem Auto: <b id="driveV"></b></label><input id="drive" type="range" min="30" max="240" step="15"></div>
+      <div class="g gdrive"><label for="drive">Max. Anreise (Auto + Bahn): <b id="driveV"></b></label><input id="drive" type="range" min="30" max="240" step="15"></div>
       <div class="g gdrive"><span class="lbl" id="hL">Aufstieg: <b id="minHV"></b></span><div class="dual" id="dH" role="group" aria-labelledby="hL"><span class="fill"></span><input id="minH" type="range" min="0" max="6" step="0.5" aria-label="Aufstieg mindestens (Stunden)"><input id="maxH" type="range" min="0" max="6" step="0.5" aria-label="Aufstieg höchstens (Stunden)"></div></div>
       <div class="g gdrive"><span class="lbl" id="hmL">Höhenmeter: <b id="minHmV"></b></span><div class="dual" id="dHm" role="group" aria-labelledby="hmL"><span class="fill"></span><input id="minHm" type="range" min="0" max="2000" step="100" aria-label="Höhenmeter mindestens"><input id="maxHm" type="range" min="0" max="2000" step="100" aria-label="Höhenmeter höchstens"></div></div>
+      <div class="g"><span class="lbl" id="glL">Hochtouren (Gletscher)</span><div class="seg" id="glS" role="group" aria-labelledby="glL"></div></div>
       <div class="g"><span class="lbl" id="modeL">Lawinen-Haltung</span><div class="seg" id="mode" role="group" aria-labelledby="modeL"></div><p class="note" id="modeNote"></p></div>
       <div class="g" id="notifyG" hidden><span class="lbl" id="notifyL">Melden, wenn ein Favorit gut wird</span><div class="seg" id="notify" role="group" aria-labelledby="notifyL"></div><p class="note" id="notifyNote"></p></div>
     </div>
@@ -414,7 +428,7 @@ body.noscroll{overflow:hidden}
     <div class="bestcol" id="best"><div class="loading">Bulletin, Wetter und Fahrzeiten werden geladen …</div></div>
     <div class="listcol">
       <div class="listhead"><h2>Rangliste</h2><span id="listSub"></span></div>
-      <div class="listtools"><div class="tsearch" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Tour suchen: Gipfel, Ort, Region" aria-label="Tour suchen (Gipfel, Ausgangsort, Region)" autocomplete="off" spellcheck="false" enterkeyhint="search"></div><div class="seg" id="favSeg" role="group" aria-label="Anzeige"></div></div>
+      <div class="listtools"><div class="tsearch" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Gipfel, Ort oder Region suchen" aria-label="Tour suchen (Gipfel, Ausgangsort, Region)" autocomplete="off" spellcheck="false" enterkeyhint="search"></div><div class="seg" id="favSeg" role="group" aria-label="Anzeige"></div></div>
       <ol class="list" id="list"></ol>
       <p class="note" id="hiddenNote"></p>
     </div>
@@ -458,8 +472,8 @@ body.noscroll{overflow:hidden}
       <div>
         <h3>Touren, Niveau, Anfahrt</h3>
         <ul><li>Alle Skitouren der SAC-Karte mit Start an einer offenen Strasse oder Bergbahn, ohne Hüttentouren.</li>
-          <li>Touren über deinem Niveau sind ausgeblendet.</li>
-          <li>Anfahrt: Autofahrzeit ab deinem Ort. Gesperrte Pässe werden umfahren, Autoverlad ist eingerechnet.</li></ul>
+          <li>Touren über deinem Niveau sind ausgeblendet, Hochtouren über Gletscher auch (einblendbar).</li>
+          <li>Anreise: Autofahrzeit ab deinem Ort plus geschätzte Bahnfahrt. Gesperrte Pässe werden umfahren, Autoverlad ist eingerechnet.</li></ul>
       </div>
       <div>
         <h3>Quellen</h3>
@@ -493,7 +507,7 @@ const DEF_W = {a:35, w:20, s:25, d:10, t:10};
 const W_VER = 3;   // bei geänderter Standard-Gewichtung erhöhen: alte gespeicherte Gewichte verfallen
 /* Alle Eingaben bleiben gespeichert (Browser bzw. App): Standort inkl. GPS, Tag, Niveau, Filter, Gewichtung, Favoriten, 3D-Karte */
 const H_MAX = 6, HM_MAX = 2000;   // Reglerende = „egal“
-const S = {loc:null, day:0, dayIso:null, lvl:2, drive:120, minH:0, maxH:H_MAX, minHm:0, maxHm:HM_MAX, mode:0, w:{...DEF_W}, all:false, sel:null, more:false,
+const S = {loc:null, day:0, dayIso:null, lvl:2, drive:120, minH:0, maxH:H_MAX, minHm:0, maxHm:HM_MAX, mode:0, gl:0, w:{...DEF_W}, all:false, sel:null, more:false,
   fav:[], view:'all', log:{}, gps:null, notify:false, base3d:'winter', lay3d:{slope:true, ski:true, wild:true}, lay2d:{ski:true, slope:false, wild:false}};
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(S, s, {w:{...DEF_W, ...(s.wv === W_VER ? (s.w || {}) : {})}, sel:null, all:false, more:false}); if (!('view' in s) && s.favOnly) S.view = 'fav'; } catch(e) {}   // alte Speicherstände: favOnly
 if (!Array.isArray(S.fav)) S.fav = [];
@@ -512,7 +526,7 @@ if (!S.lay3d || typeof S.lay3d !== 'object') S.lay3d = {slope:true, ski:true, wi
 if (S.lay3d.wild === undefined) S.lay3d.wild = true;
 if (!S.lay2d || typeof S.lay2d !== 'object') S.lay2d = {ski:true, slope:false, wild:false};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({loc:S.loc, dayIso:DAYS[S.day] || S.dayIso, lvl:S.lvl, drive:S.drive, minH:S.minH, maxH:S.maxH, minHm:S.minHm, maxHm:S.maxHm,
-  mode:S.mode, w:S.w, wv:W_VER, fav:S.fav, view:S.view, log:S.log, gps:S.gps, base3d:S.base3d, lay3d:S.lay3d, lay2d:S.lay2d, notify:S.notify})); } catch(e) {} syncRunner(); };
+  mode:S.mode, gl:S.gl, w:S.w, wv:W_VER, fav:S.fav, view:S.view, log:S.log, gps:S.gps, base3d:S.base3d, lay3d:S.lay3d, lay2d:S.lay2d, notify:S.notify})); } catch(e) {} syncRunner(); };
 
 let T = [], P = null, MAP = null, C = null, DAYS = [], RES = [], LINES = null, linesP = null, WILD = {z:{}, j:{}};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
@@ -528,7 +542,7 @@ const runnerData = () => {
   const favs = S.fav.map(id => T.find(x => x.id === id)).filter(Boolean), tr = {};
   for (const t of favs) { const v = travel(t); if (v != null) tr[t.id] = v; }
   return {on:!!S.notify, favs:favs.map(({sac, steep, ...t}) => t), tr,
-    s:{loc:S.loc, lvl:S.lvl, drive:S.drive, minH:S.minH, maxH:S.maxH, minHm:S.minHm, maxHm:S.maxHm, mode:S.mode, w:S.w}};
+    s:{loc:S.loc, lvl:S.lvl, drive:S.drive, minH:S.minH, maxH:S.maxH, minHm:S.minHm, maxHm:S.maxHm, mode:S.mode, gl:S.gl, w:S.w}};
 };
 const pushRunner = () => BR().dispatchEvent({label:BR_LABEL, event:'sync', details:runnerData()});
 function syncRunner() {
@@ -653,21 +667,25 @@ function seg(el, items, cur, onPick) {
   el.onclick = e => { const b = e.target.closest('button'); if (!b) return; onPick(b.dataset.v); };
 }
 let drawSegs = () => {};
+/* Tag-Zeile: Rand ausblenden, wo es weitergeht */
+const dayFade = () => { const e = $('#day'); if (!e) return; e.classList.toggle('fl', e.scrollLeft > 2); e.classList.toggle('fr', e.scrollLeft + e.clientWidth < e.scrollWidth - 2); };
 function setupControls() {
+  $('#day').addEventListener('scroll', dayFade, {passive:true}); addEventListener('resize', dayFade);
   const today = zd(new Date());
   const rel = iso => { const d = (new Date(iso+'T12:00:00') - new Date(today+'T12:00:00'))/864e5; return d === 0 ? 'Heute' : d === 1 ? 'Morgen' : WD[new Date(iso+'T12:00:00').getDay()]; };
   drawSegs = () => {
     seg($('#day'), DAYS.map((d, i) => [rel(d), i, dlab(d).split(' ')[1], i >= PREV ? 'pv' : '', i >= PREV ? 'Vorschau: Wetter weniger genau, Lawinen nach dem heutigen Bulletin' : '']), S.day, v => { S.day = +v; S.dayIso = DAYS[S.day]; drawSegs(); save(); update(); });
     const dEl = $('#day'), pb = dEl.querySelector('[aria-pressed=true]');   // gewählten Tag in der wischbaren Zeile sichtbar halten
     if (pb && dEl.scrollWidth > dEl.clientWidth + 2) dEl.scrollLeft = Math.max(0, pb.offsetLeft - (dEl.clientWidth - pb.offsetWidth) / 2);
+    dayFade();
     seg($('#lvl'), LVLS.map(([l, v]) => [l, v]), S.lvl, v => { S.lvl = +v; drawSegs(); save(); update(); });
     seg($('#mode'), [['Standard', 0], ['Vorsichtig', 1]], S.mode, v => {
       const nG = () => RES.filter(r => r.verdict === 'good' && !r.hidden).length, g0 = nG();
       S.mode = +v; drawSegs(); save(); update();
       toast(`${S.mode ? 'Vorsichtig' : 'Standard'}: ${nG()} statt ${g0} Touren grün`);
     });
-    $('#modeNote').textContent = S.mode ? 'Vorsichtig: Hänge 5° flacher als Standard, bei Stufe 2 bis 35°, bei Stufe 3 bis 30°. Für Einsteiger oder unsichere Tage.'
-      : 'Standard: Hänge bei Stufe 2 bis 40°, bei Stufe 3 bis 35° (Faustregel SLF).';
+    seg($('#glS'), [['Ausblenden', 0], ['Anzeigen', 1]], S.gl ? 1 : 0, v => { S.gl = +v; drawSegs(); save(); update(); });
+    $('#modeNote').textContent = S.mode ? 'Hänge 5° flacher: Stufe 2 bis 35°, Stufe 3 bis 30°.' : 'Faustregel SLF: Stufe 2 bis 40°, Stufe 3 bis 35°.';
     if (BR()) seg($('#notify'), [['Aus', 0], ['Ein', 1]], S.notify ? 1 : 0, v => setNotify(+v === 1));
   };
   if (BR()) { $('#notifyG').hidden = false; notifyNote(); }
@@ -748,7 +766,7 @@ function rangeTxt(lo, hi, max, f) {
 }
 function sumText() {
   const lv = LVLS.find(x => x[1] === S.lvl);
-  $('#ctlsumT').innerHTML = `<b>${esc(S.loc ? locLabel() : 'Standort wählen')}</b> · ${esc(dlab(DAYS[S.day]))} · ${lv ? lv[0] : ''} · max ${fmtMin(S.drive).replace(' 00', '')}${S.minH || S.maxH < H_MAX ? ` · ${rangeTxt(S.minH, S.maxH, H_MAX, fmtH)}` : ''}${S.minHm || S.maxHm < HM_MAX ? ` · ${rangeTxt(S.minHm, S.maxHm, HM_MAX, fmtHm)}` : ''}${S.mode ? ' · vorsichtig' : ''}`;
+  $('#ctlsumT').innerHTML = `<b>${esc(S.loc ? locLabel() : 'Standort wählen')}</b> · ${esc(dlab(DAYS[S.day]))} · ${lv ? lv[0] : ''} · max ${fmtMin(S.drive).replace(' 00', '')}${S.minH || S.maxH < H_MAX ? ` · ${rangeTxt(S.minH, S.maxH, H_MAX, fmtH)}` : ''}${S.minHm || S.maxHm < HM_MAX ? ` · ${rangeTxt(S.minHm, S.maxHm, HM_MAX, fmtHm)}` : ''}${S.mode ? ' · vorsichtig' : ''}${S.gl ? ' · mit Gletscher' : ''}`;
 }
 /* RUNNER:BEGIN – Bewertung bis RUNNER:END: scripts/build-www.mjs kopiert sie für die Android-Benachrichtigung nach www/runners/check.js */
 /* Aufstiegszeit in Stunden: SAC-Angabe ("05:00 h", "1:30-2 h"), sonst 400 Hm pro Stunde */
@@ -1010,18 +1028,19 @@ function evaluate() {
 function evalTour(t, day) {
   const wsum = S.w.a + S.w.w + (S.w.s ?? 15) + S.w.d + S.w.t || 1;
   {
-    const tr = travel(t);
+    const dr = travel(t), tr = dr == null ? null : dr + (t.liftMin || 0);   // Auto bis Parkplatz/Talstation + Bahnfahrt
     const av = evalAval(t, day);
     const wx = evalWx(t, day, av);
     const sn = evalSnow(t);
     const g = GRADE[t.grade] ?? 2;
     const tooHard = g > S.lvl + 0.34;
-    const dScore = g <= S.lvl ? 100 - (S.lvl - g) * 30 : 65;
+    const dScore = g <= S.lvl ? 100 - (S.lvl - g) * 30 : 40, above = !tooHard && g > S.lvl + 0.01;
     const noLoc = !curOrigin();
     const far = !noLoc && (tr == null || tr > S.drive);
     const hrs = tourHours(t);
     const short = (S.minH > 0 && hrs < S.minH - 0.01) || (S.minHm > 0 && t.ascent < S.minHm);
     const long = (S.maxH < H_MAX && hrs > S.maxH + 0.01) || (S.maxHm < HM_MAX && t.ascent > S.maxHm);
+    const glacier = !!t.gl && !S.gl;
     const tScore = noLoc ? 50 : tr == null ? 0 : tr <= 30 ? 100 : clamp(100 * (S.drive - tr) / Math.max(1, S.drive - 30), 0, 100);
     const ns = snowUntil(t, day), pv = DAYS.indexOf(day) >= PREV;
     const comb = ws => {
@@ -1037,7 +1056,7 @@ function evalTour(t, day) {
     const lo = pv && wx.sLo != null ? Math.min(tot, comb(wx.sLo)) : tot, hi = pv && wx.sHi != null ? Math.max(tot, comb(wx.sHi)) : tot;
     const verdict = (av.amp === 'bad' || sn.gate === 'bad' || tot < 40) ? 'bad' : (av.amp === 'mid' || sn.gate === 'mid' || ns >= 15 || (pv && wx.chance != null && wx.chance < 35) || tot < 60) ? 'mid' : 'good';
     const pow = powderOf(t, day, wx, sn);
-    return {t, tr, av, wx, sn, dScore, tScore, tot, lo, hi, pv, ns, pow, verdict, tooHard, far, short, long, noLoc, hidden: tooHard || far || short || long};
+    return {t, tr, dr, av, wx, sn, dScore, tScore, tot, lo, hi, pv, ns, pow, verdict, tooHard, above, far, short, long, glacier, noLoc, hidden: tooHard || far || short || long || glacier};
   }
 }
 /* RUNNER:END */
@@ -1092,9 +1111,11 @@ function pointsOf(r) {
   wx.chips.forEach(([s, c]) => add(cl(c), s));
   if (W && W.t9 != null) add('info', `Morgens ${W.t9 > 0 ? '+' : W.t9 < -0.5 ? '−' : ''}${Math.abs(Math.round(W.t9))}°${W.fl != null ? `, Nullgradgrenze ${Math.round(W.fl / 50) * 50} m` : ''}`);
   // Tour und Anreise
+  if (t.gl) add('warn', `Hochtour: ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km über Gletscher, Seil und Spaltenbergung nötig`);
   if (r.tooHard) add('bad', `Schwieriger als dein Niveau (${t.grade})`);
+  else if (r.above) add('warn', `Etwas schwieriger als dein Niveau (${t.grade})`);
   if (r.far) add('warn', `Anfahrt länger als dein Limit (${fmtMin(r.tr)})`);
-  if (t.lift) add('warn', `Mit Bahn (${t.lift}): Betriebszeiten prüfen`);
+  if (t.lift) add('warn', `Mit Bahn (${t.lift}, ca. ${fmtMin(t.liftMin)}): Betriebszeiten prüfen`);
   if (t.liftOpt) add('info', `Abkürzung mit Bahn: ${t.liftOpt}`);
   if (t.endKm) add('warn', `Abfahrt endet ${kmTxt(t.endKm)} km vom Start: Rückweg planen`);
   const wd = wildPoint(t); if (wd) add(wd[0], wd[1]);
@@ -1105,7 +1126,8 @@ function pointsOf(r) {
 /* Kopfzeile: Fazit in wenigen Worten */
 function headOf(r) {
   const {av, sn, wx} = r, why = [];
-  if (r.verdict === 'good') return ['good', r.pow ? 'Top: Pulver und passende Lawinenlage' : 'Gute Wahl: Verhältnisse passen'];
+  const but = [r.t.gl ? 'Hochtour über Gletscher' : '', r.above ? 'etwas über deinem Niveau' : ''].filter(Boolean).join(', ');
+  if (r.verdict === 'good') return ['good', but ? `Gute Verhältnisse, aber: ${but}` : r.pow ? 'Top: Pulver und passende Lawinenlage' : 'Gute Wahl: Verhältnisse passen'];
   if (av.amp === 'bad') why.push(av.margin < -1.5 ? 'zu steil für die Lawinenlage' : 'Lawinengefahr zu hoch');
   else if (av.amp === 'mid') why.push(av.margin < 1.5 ? 'Steilhänge knapp an der Grenze' : 'heikle Lawinenlage');
   if (sn.gate === 'bad') why.push('zu wenig Schnee'); else if (sn.gate === 'mid') why.push('Schnee knapp');
@@ -1125,7 +1147,7 @@ function factsOf(r) {
   return [av.L == null ? '' : `Lawinen ${lvTxt(av.main)} (${DNAME[Math.round(av.main)]})`,
     W ? (W.pr >= 1 ? 'Niederschlag' : W.sun >= 4.5 ? 'sonnig' : W.sun >= 2.5 ? 'teils sonnig' : 'bewölkt') : '',
     K ? (K.w < 20 ? 'wenig Wind' : `Wind ${K.w} km/h`) : '',
-    sn.m ? `Schnee Ø ${sn.m.mean} cm` : '', r.pow ? `Pulver ca. ${r.pow} cm` : ''].filter(Boolean).join(' · ');
+    sn.m ? `Schnee Ø ${sn.m.mean} cm` : '', r.pow ? `Pulver ca. ${r.pow} cm` : ''].filter(Boolean);
 }
 function hoursHTML(W) {
   const hr = (W.hr || []).filter(h => h[1] != null);
@@ -1268,9 +1290,10 @@ function fillProfiles() {
 }
 function cardHTML(r, i) {
   const {t} = r, open = S.open.has(t.id), fav = S.fav.includes(t.id), done = (S.log[t.id] || []).map(e => dfull(e.d)).join(', ');
-  const drive = r.noLoc ? 'Anfahrt: Standort wählen' : `<b>${fmtMin(r.tr)}</b> ab ${esc(locLabel())}${t.lift ? ' + Bahn' : ''}`;
-  const off = r.tooHard ? ['über deinem Niveau', ' hard'] : r.far ? ['Anfahrt zu lang', ''] : r.short ? ['kürzer als gewünscht', ''] : r.long ? ['länger als gewünscht', ''] : null;
+  const drive = r.noLoc ? 'Anfahrt: Standort wählen' : `<b>${fmtMin(r.tr)}</b> ab ${esc(locLabel())}${t.lift ? ` <span class="nw" title="Auto ${fmtMin(r.dr)}, Bahn ca. ${fmtMin(t.liftMin)}">inkl. Bahn</span>` : ''}`;
+  const off = r.tooHard ? ['über deinem Niveau', ' hard'] : r.far ? ['Anfahrt zu lang', ''] : r.short ? ['kürzer als gewünscht', ''] : r.long ? ['länger als gewünscht', ''] : r.above ? ['etwas über deinem Niveau', ''] : null;
   const sub = [esc(t.route), `<b>${t.elev} m</b>`, `<b>${t.ascent} Hm</b>`, `<b>${esc(t.grade)}</b>`, t.time ? `<b>${esc(fmtT(t.time))}</b>` : '', drive,
+    t.gl ? `<span class="gl" title="Route ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km auf Gletscher">Hochtour</span>` : '',
     r.pow ? `<span class="pow" title="Ca. ${r.pow} cm Neuschnee, wenig Wind, kalt genug">Pulver wahrscheinlich</span>` : '',
     r.pv && r.wx.chance != null ? `<span class="pvc" title="Vorschau: Chance auf trockenes Wetter und Wind unter 40 km/h">Tourenwetter ${r.wx.chance} %</span>` : '']
     .filter(Boolean).join('&nbsp;<i aria-hidden="true">·</i> ') + (off ? `&nbsp;<i aria-hidden="true">·</i> <span class="off${off[1]}">${off[0]}</span>` : '');
@@ -1361,7 +1384,7 @@ function planHTML(r) {
   const top = ds.reduce((a, b) => sure(b[2]) > sure(a[2]) ? b : a);
   const better = top[0] !== S.day && sure(top[2]) >= r.tot + 3;
   const row = ds.length > 1 ? `<div class="dsrow" role="group" aria-label="Bewertung nach Tag">${ds.map(([k, d, x]) =>
-    `<button type="button" class="dsc ${x.verdict}${x.pv ? ' pv' : ''}" data-day="${k}" data-for="${t.id}" aria-pressed="${k === S.day}" title="${k === S.day ? 'Gewählter Tag' : 'Diesen Tag wählen'}${x.pv ? ` – Vorschau, je nach Wetter ${x.lo}–${x.hi}` : ''}">${esc(dlab(d))} <b>${x.pv ? '≈' : ''}${x.tot}</b>${x.pv && x.wx.chance != null ? `<small class="ch">${x.wx.chance} %</small>` : ''}${better && k === top[0] ? '<small>besser</small>' : ''}</button>`).join('')}</div>
+    `<button type="button" class="dsc ${x.verdict}${x.pv ? ' pv' : ''}" data-day="${k}" data-for="${t.id}" aria-pressed="${k === S.day}" title="${k === S.day ? 'Gewählter Tag' : 'Diesen Tag wählen'}${x.pv ? ` – Vorschau, je nach Wetter ${x.lo}–${x.hi}` : ''}"><span class="dl">${esc(dlab(d))}</span><span class="dv"><b>${x.pv ? '≈' : ''}${x.tot}</b>${x.pv && x.wx.chance != null ? `<small class="ch">${x.wx.chance} %</small>` : ''}</span>${better && k === top[0] ? '<small class="bt">besser</small>' : ''}</button>`).join('')}</div>
     <p class="pnote">Wertung je Tag. ≈ = Vorschau, % = Chance auf Tourenwetter.</p>` : '';
   const sun = sunTimes(iso, t.summit[0], t.summit[1]);
   let light = '';
@@ -1369,7 +1392,7 @@ function planHTML(r) {
     const up = tourHours(t), down = Math.max(0.5, up / 3);
     const latest = new Date(Math.floor((sun.set - (up + down + 0.5) * 36e5) / 9e5) * 9e5);
     light = `<p class="sun" title="Aufstieg ${fmtMin(up * 60)}, Abfahrt ca. ${fmtMin(down * 60)}, 30 min Reserve bis Sonnenuntergang"><b>Tageslicht:</b> ${zt(sun.rise)}–${zt(sun.set)} · `
-      + (latest < sun.rise ? `<span class="v mid">knapp: bei Sonnenaufgang los, Stirnlampe mit</span>` : `spätestens <b>${zt(latest)}</b> los`) + '</p>';
+      + (latest < sun.rise ? `<span class="v mid">knapp: bei Sonnenaufgang los, Stirnlampe mit</span>` : `<span class="nw">spätestens <b>${zt(latest)}</b> los</span>`) + '</p>';
   }
   const ov = ovHTML(t, iso);
   return row || light || ov ? `<div class="plan">${row}${light}${ov}</div>` : '';
@@ -1384,11 +1407,11 @@ function sbbUrl(from, to, iso, time) {
 function ovHTML(t, iso) {
   if (!t.ov) return `<p class="ov"><b>ÖV:</b> kein Halt in der Nähe.</p>`;
   const [halt, m] = t.ov, from = ovFrom();
-  const dist = m < 30 ? (t.lift ? 'bei der Bahn' : 'beim Start') : (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`) + (t.lift ? ' zur Bahn' : ' zum Start');
+  const dist = m < 30 ? (t.lift ? 'bei der Bahn' : 'beim Start') : (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`) + (t.lift ? ' bis zur Bahn' : ' bis zum Start');
   const key = from + '|' + halt + '|' + iso, c = OVC.get(key);
   const live = !from || !LIVE_OK ? '' : c === undefined ? `<span class="ovlive" data-ov="${esc(key)}">Verbindung wird gesucht …</span>`
     : c ? `<span class="ovlive">${esc(c)}</span>` : '';
-  return `<p class="ov"><b>ÖV:</b> ${esc(halt)} (${dist}) · <a href="${esc(sbbUrl(from, halt, iso, '06:30'))}">Verbindung (SBB)</a>${live ? '<br>' + live : ''}</p>`;
+  return `<p class="ov"><b>ÖV:</b> ${esc(halt)}, ${dist} · <a href="${esc(sbbUrl(from, halt, iso, '06:30'))}">Verbindung (SBB)</a>${live ? '<br>' + live : ''}</p>`;
 }
 /* Erste Verbindung ab 06:00 über transport.opendata.ch; Fehler still (dann bleibt nur der SBB-Link) */
 async function ovLive(el) {
@@ -1440,11 +1463,11 @@ function bestHTML(r) {
   if (!r) return `<div class="empty">Keine Tour passt zu deinen Eingaben. Erhöhe die maximale Anfahrt oder dein Niveau.</div>`;
   const {t, wx} = r;
   const head = (r.verdict === 'good' ? (r.pow ? 'Top-Tour mit Pulver' : 'Beste Wahl') : r.verdict === 'mid' ? 'Beste Wahl, mit Vorsicht' : 'Eher verzichten') + (r.pv ? ' (Vorschau)' : '');
-  const drive = r.noLoc ? 'Standort wählen für die Fahrzeit' : `<span class="nw">${fmtMin(r.tr)}</span> ab ${esc(locLabel())}${t.lift ? ' + Bahn' : ''}`;
+  const drive = r.noLoc ? 'Standort wählen für die Fahrzeit' : `<span class="nw">${fmtMin(r.tr)}</span> ab ${esc(locLabel())}${t.lift ? ' <span class="nw">inkl. Bahn</span>' : ''}`;
   return `<div class="best"><div><div class="k">${head} für ${esc(dlab(DAYS[S.day]))}</div><h2>${esc(t.name)}</h2></div>
     <div class="score ${r.verdict}${r.pv ? ' pv' : ''}"${r.pv ? ` title="Vorschau: je nach Wetter ${r.lo}–${r.hi}"` : ''}>${r.pv ? '≈' : ''}${r.tot}</div>
     <p>${esc(t.route)} · ${t.ascent} Hm · ${esc(t.grade)} · ${drive}</p>
-    <p class="bf">${esc(factsOf(r))}${r.pv && wx.chance != null ? ` · Tourenwetter ${wx.chance} %` : ''}</p></div>`;
+    <p class="bf">${factsOf(r).concat(r.pv && wx.chance != null ? [`Tourenwetter ${wx.chance} %`] : []).map(x => `<span class="nw">${esc(x)}</span>`).join(' · ')}</p></div>`;
 }
 
 function update() {
@@ -1492,9 +1515,10 @@ function listHTML() {
     + shown.map(cardHTML).join('') + exp + empty + (vis.length > shown.length ? `<li><button class="linkbtn" id="moreBtn" type="button">Weitere ${vis.length - shown.length} Touren anzeigen</button></li>` : '');
   const mb = $('#moreBtn'); if (mb) mb.onclick = () => { S.more = true; update(); };
   const cb = $('#csvBtn'); if (cb) cb.onclick = () => saveFile('tourenbuch.csv', 'text/csv', logCsv());
-  const tooHard = RES.filter(r => r.tooHard).length, far = RES.filter(r => r.far && !r.tooHard).length, short = RES.filter(r => (r.short || r.long) && !r.far && !r.tooHard).length;
+  const tooHard = RES.filter(r => r.tooHard).length, gl = RES.filter(r => r.glacier && !r.tooHard).length, far = RES.filter(r => r.far && !r.tooHard && !r.glacier).length,
+    short = RES.filter(r => (r.short || r.long) && !r.far && !r.tooHard && !r.glacier).length;
   $('#listSub').textContent = S.view === 'fav' ? `${favs.length} Favoriten, aktuelle Bewertung` : S.view === 'done' ? `${dones.length} gemachte Touren, zuletzt gemachte zuerst` : `${RES.length - hid} von ${RES.length} Touren`;
-  const parts = [far ? `${far} Touren liegen über ${fmtMin(S.drive).replace(' 00', '')} Anfahrt` : '', tooHard ? `${tooHard} sind über deinem Niveau` : '', short ? `${short} passen nicht zu Aufstieg/Höhenmeter` : ''].filter(Boolean);
+  const parts = [far ? `${far} Touren liegen über ${fmtMin(S.drive).replace(' 00', '')} Anfahrt` : '', tooHard ? `${tooHard} sind über deinem Niveau` : '', gl ? `${gl} sind Hochtouren über Gletscher` : '', short ? `${short} passen nicht zu Aufstieg/Höhenmeter` : ''].filter(Boolean);
   $('#hiddenNote').innerHTML = hid && !own ? `${parts.join(', ')}. <button class="linkbtn" id="allBtn" type="button">${S.all ? 'Ausblenden' : 'Trotzdem anzeigen'}</button>` : '';
   const ab = $('#allBtn'); if (ab) ab.onclick = () => { S.all = !S.all; update(); };
 }
