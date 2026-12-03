@@ -1,5 +1,5 @@
 """Aktualisiert conditions.json für alle Touren der Schweiz: SLF-Lawinenbulletin, MeteoSchweiz-Lokalprognosen
-für den Prognosepunkt (und Kammpunkt) jeder Tour, DAV/GeoSphere-Austria-Bergwetter für die Schweizer Regionen
+für den Prognosepunkt (und Kammpunkt) jeder Tour (heute + 7 Tage, mit 10/90-%-Quantilen für Wind und Niederschlag), DAV/GeoSphere-Austria-Bergwetter für die Schweizer Regionen
 (Berner/Glarner Alpen, Wallis/Tessin, Graubünden Nord und Süd), Schneehöhen-Messstationen, SLF-Schneekarte
 entlang der Route (aus lines.json) und Wind in der freien Atmosphäre (Open-Meteo).
 Nur Standardbibliothek + Pillow, eigenständige Datei.
@@ -72,6 +72,8 @@ if len(regions) < 100 or not valid:
 
 # ---------------- MeteoSwiss local forecast ----------------
 PARAMS_H = ["fu3010h0", "fu3010h1", "dkl010h0", "tre200h0", "rre150h0", "sre000h0", "zprfr0hs", "nprolohs"]
+# MeteoSchweiz-Quantile (Unsicherheit der Prognose): Wind 10/90 %, Böen 90 %, Niederschlag 10/90 %
+PARAMS_Q = ["fu3q10h0", "fu3q90h0", "fu3q90h1", "rreq10h0", "rreq90h0"]
 PARAMS_3 = ["rp0003i0"]
 now = dt.datetime.now(dt.timezone.utc)
 run = None
@@ -86,6 +88,8 @@ for back in range(0, 2):
         m = re.match(r"vnut12\.lssw\.(\d{12})\.(\w+)\.csv", k)
         if m: runs[m.group(1)][m.group(2)] = a["href"]
     ok = [r for r, ps in runs.items() if all(p in ps for p in PARAMS_H + PARAMS_3)]
+    okq = [r for r in ok if all(p in runs[r] for p in PARAMS_Q)]
+    if okq: ok = okq
     if ok:
         run = max(ok); hrefs = runs[run]; break
 print("MeteoSwiss run", run)
@@ -94,7 +98,8 @@ if not run:
 pids = sorted(set(t["wx"]["id"] for t in tours if t.get("wx")) | set(t["rx"]["id"] for t in tours if t.get("rx")))
 pat = "^(" + "|".join(pids) + ");"
 series = defaultdict(lambda: defaultdict(dict))  # pid -> param -> time -> value
-for p in PARAMS_H + PARAMS_3:
+PQ = [p for p in PARAMS_Q if p in hrefs]
+for p in PARAMS_H + PARAMS_3 + PQ:
     cmd = f"curl -s --max-time 300 '{hrefs[p]}' | grep -E '{pat}'"
     out = subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout
     for line in out.splitlines():
@@ -111,7 +116,7 @@ for pid in pids:
     S = series[pid]
     byday = defaultdict(lambda: defaultdict(list))
     hourly = defaultdict(list)
-    for p in PARAMS_H:
+    for p in PARAMS_H + PQ:
         for t, v in S[p].items():
             lt = local(t)
             byday[lt.strftime("%Y-%m-%d")][(p, lt.hour)].append(v)
@@ -144,7 +149,15 @@ for pid in pids:
             fl=round(vals[("zprfr0hs", 12)][0]) if ("zprfr0hs", 12) in vals else None,
             flMin=round(min(fl)) if fl else None,
             hr=hr)
-    points[pid] = dict(sorted(days.items())[:4])   # heute + 3 Tage
+        # Unsicherheit 8–15 Uhr: [Wind q10, Wind q90, Böe q90, Niederschlag q10, Niederschlag q90]
+        qw10, qw90, qg90, qr10, qr90 = (win(p) for p in PARAMS_Q)
+        if PQ and qw10 and qw90 and qg90 and qr10 is not None and qr90 is not None:
+            days[d]["q"] = [round(max(qw10)), round(max(qw90)), round(max(qg90)), round(sum(qr10), 1), round(sum(qr90), 1)]
+    # heute + 7 Tage (ab Tag 4 als Vorschau, ohne Stundenwerte, damit die Datei klein bleibt)
+    sel = sorted(days.items())[:8]
+    for i, (d, v) in enumerate(sel):
+        if i >= 4: v.pop("hr", None)
+    points[pid] = dict(sel)
 ok_pts = sum(1 for v in points.values() if len(v) >= 3)
 if ok_pts < 0.8 * len(pids):
     sys.exit(f"FEHLER: nur {ok_pts}/{len(pids)} Prognosepunkte mit Daten")
@@ -358,7 +371,7 @@ def free_wind():
         if ci: time.sleep(1)
         try:
             q = urllib.parse.urlencode(dict(latitude=",".join(str(po[i]["la"]) for i in part), longitude=",".join(str(po[i]["lo"]) for i in part),
-                hourly="wind_speed_850hPa,wind_speed_700hPa,wind_speed_600hPa,wind_direction_700hPa", timezone="Europe/Zurich", forecast_days="4"))
+                hourly="wind_speed_850hPa,wind_speed_700hPa,wind_speed_600hPa,wind_direction_700hPa", timezone="Europe/Zurich", forecast_days="8"))
             arr = json.loads(get("https://api.open-meteo.com/v1/forecast?" + q, timeout=120))
             if isinstance(arr, dict): arr = [arr]
             for pid, loc in zip(part, arr):
@@ -366,7 +379,7 @@ def free_wind():
                 rows = {}
                 for j, ts in enumerate(h.get("time", [])):
                     d, hh = ts[:10], int(ts[11:13])
-                    if 6 <= hh <= 17:
+                    if 8 <= hh <= 14:   # nur das Tourenfenster (die Seite rechnet den Kammwind 8–14 Uhr)
                         rows.setdefault(d, []).append([hh] + [None if h[k][j] is None else round(h[k][j]) for k in ("wind_speed_850hPa", "wind_speed_700hPa", "wind_speed_600hPa", "wind_direction_700hPa")])
                 for d, r in rows.items():
                     if pid in points and d in points[pid]: points[pid][d]["fa"] = r; n += 1
