@@ -142,6 +142,16 @@ ol.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .cbody{padding:0 14px 10px 56px;border-top:1px solid var(--line)}
 .cbody[hidden]{display:none}
 .reg{font-size:13px;color:var(--mut);margin:10px 0 0}
+.plan{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:14px}
+.dsrow{display:flex;flex-wrap:wrap;gap:6px}
+.dsc{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;cursor:pointer}
+.dsc b{font-family:Archivo,sans-serif;font-stretch:80%;font-size:17px}
+.dsc.good b{color:var(--good)}.dsc.mid b{color:var(--mid)}.dsc.bad b{color:var(--bad)}
+.dsc[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);cursor:default}
+.dsc small{font-size:12px;font-weight:600;color:var(--good)}
+.pnote{margin:4px 0 0;font-size:12px;color:var(--mut)}
+.sun{margin:8px 0 0}
+.sos{margin:0 0 10px;color:var(--ink);font-size:14px}
 .card.sel{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
 .rank{font-family:Archivo,sans-serif;font-stretch:80%;font-size:24px;font-weight:800;line-height:1;color:var(--mut);align-self:start;padding-top:3px}
 .ttl{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
@@ -784,8 +794,12 @@ function evalWx(t, day, av) {
 
 function evaluate() {
   const day = DAYS[S.day];
+  return T.map(t => evalTour(t, day)).sort((a, b) => b.tot - a.tot || (a.tr ?? 999) - (b.tr ?? 999));
+}
+/* Bewertung einer Tour für einen Tag (Lawinen: aktuelles Bulletin, Wetter: Prognose dieses Tages) */
+function evalTour(t, day) {
   const wsum = S.w.a + S.w.w + (S.w.s ?? 15) + S.w.d + S.w.t || 1;
-  return T.map(t => {
+  {
     const tr = travel(t);
     const av = evalAval(t, day);
     const wx = evalWx(t, day, av);
@@ -806,7 +820,7 @@ function evaluate() {
     tot = Math.round(tot);
     const verdict = (av.amp === 'bad' || sn.gate === 'bad' || tot < 40) ? 'bad' : (av.amp === 'mid' || sn.gate === 'mid' || tot < 60) ? 'mid' : 'good';
     return {t, tr, av, wx, sn, dScore, tScore, tot, verdict, tooHard, far, short, long, noLoc, hidden: tooHard || far || short || long};
-  }).sort((a, b) => b.tot - a.tot || (a.tr ?? 999) - (b.tr ?? 999));
+  }
 }
 
 /* ---------- rendering ---------- */
@@ -923,7 +937,8 @@ function detailsHTML(r) {
       <a href="https://www.slf.ch/de/">SLF Bulletin</a>
       <a href="https://www.meteoschweiz.admin.ch/#tab=forecast-map">MeteoSchweiz</a>
       <a href="https://www.srf.ch/meteo">SRF Meteo</a>
-      <a href="https://www.alpenverein.de/bergwetter">DAV Bergwetter</a></div>
+      <a href="https://www.alpenverein.de/bergwetter">DAV Bergwetter</a>
+      <a href="tel:1414">Notruf Rega 1414</a></div>
     </div></div>`;
 }
 const steepTxt = t => { const [a30, a35, a40, a45] = t.steep || []; const p = [];
@@ -1018,8 +1033,40 @@ function bodyHTML(r) {
   return `${t.regionName ? `<p class="reg">SLF-Region ${esc(t.regionName)}</p>` : ''}
     <div class="chips">${dangerChip(r.av)}${prog}${snowChip(r.sn)}${windChip(r.wx)}${wxChips(r.wx)}${steep}${avChips}${wxCh}${t.lift ? `<span class="chip warn">Bahn (${esc(t.lift)}): Öffnungszeiten prüfen</span>` : ''}${wildChip(t)}${r.tooHard ? '<span class="chip alert">Über deinem Niveau</span>' : ''}${r.far ? '<span class="chip warn">Ausserhalb Anfahrtslimit</span>' : ''}${r.short ? '<span class="chip">Kürzer als gewünscht</span>' : r.long ? '<span class="chip">Länger als gewünscht</span>' : ''}</div>
     <p class="why">${whyLine(r)}</p>
+    ${planHTML(r)}
     <div class="acts">${LIVE_OK ? `<button class="act" type="button" data-3d="${t.id}">${ICON3D}3D-Gelände</button>` : `<a class="act" href="${map3dUrl(t)}">${ICON3D}3D-Karte</a>`}<a class="act" href="${esc(guruUrl(t))}">${ICONG}Skitourenguru</a>${t.sac && /^https:\/\/www\.sac-cas\.ch\//.test(t.sac) ? `<a class="act" href="${esc(t.sac)}">${ICONS}SAC-Route</a>` : ''}${LIVE_OK ? `<button class="act" type="button" data-gpx="${t.id}">${ICONDL}GPX</button>` : ''}${shareBase() ? `<button class="act" type="button" data-share="${t.id}">${ICONSH}Teilen</button>` : ''}</div>
     <details class="more"><summary>Details: Höhenprofil, Bulletin, Schnee, Wind pro Stunde</summary>${detailsHTML(r)}</details>`;
+}
+/* Sonnenauf- und -untergang (NOAA-Näherung, mathematischer Horizont, ohne Abschattung durch Gelände) */
+function sunTimes(iso, la, lo) {
+  const [y, m, d] = iso.split('-').map(Number), base = Date.UTC(y, m - 1, d);
+  const g = 2 * Math.PI / 365 * ((base - Date.UTC(y, 0, 1)) / 864e5);
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const phi = la * Math.PI / 180, cosH = (Math.cos(90.833 * Math.PI / 180) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+  if (cosH > 1 || cosH < -1) return null;
+  const H = Math.acos(cosH) * 180 / Math.PI;
+  return {rise: new Date(base + (720 - 4 * (lo + H) - eq) * 6e4), set: new Date(base + (720 - 4 * (lo - H) - eq) * 6e4)};
+}
+/* Tagesvergleich (Bewertung je Tag) und Tageslicht mit spätester Startzeit */
+function planHTML(r) {
+  const {t} = r, iso = DAYS[S.day];
+  const ds = DAYS.map((d, k) => [k, d, k === S.day ? r : evalTour(t, d)]);
+  const top = ds.reduce((a, b) => b[2].tot > a[2].tot ? b : a);
+  const better = top[0] !== S.day && top[2].tot >= r.tot + 3;
+  const row = ds.length > 1 ? `<div class="dsrow" role="group" aria-label="Bewertung nach Tag">${ds.map(([k, d, x]) =>
+    `<button type="button" class="dsc ${x.verdict}" data-day="${k}" data-for="${t.id}" aria-pressed="${k === S.day}" title="${k === S.day ? 'Gewählter Tag' : 'Diesen Tag wählen'}">${esc(dlab(d))} <b>${x.tot}</b>${better && k === top[0] ? '<small>besser</small>' : ''}</button>`).join('')}</div>
+    <p class="pnote">Wetter je Tag, Lawinen nach dem aktuellen Bulletin.</p>` : '';
+  const sun = sunTimes(iso, t.summit[0], t.summit[1]);
+  let light = '';
+  if (sun) {
+    const up = tourHours(t), down = Math.max(0.5, up / 3);
+    const latest = new Date(Math.floor((sun.set - (up + down + 0.5) * 36e5) / 9e5) * 9e5);
+    light = `<p class="sun"><b>Tageslicht ${esc(dlab(iso))}:</b> ${zt(sun.rise)}–${zt(sun.set)}. `
+      + (latest < sun.rise ? `<span class="v mid">Die Tour (ca. ${fmtMin((up + down) * 60)}) ist knapp fürs Tageslicht: bei Sonnenaufgang starten, Stirnlampe mitnehmen.</span>`
+        : `Spätestens ca. <b>${zt(latest)}</b> starten (Aufstieg ${fmtMin(up * 60)}, Abfahrt ca. ${fmtMin(down * 60)}, 30 min Reserve bis Sonnenuntergang).`) + '</p>';
+  }
+  return row || light ? `<div class="plan">${row}${light}</div>` : '';
 }
 function toggleCard(id, force) {
   const c = document.getElementById('c_' + id); if (!c) return false;
@@ -1215,7 +1262,7 @@ function status() {
     + (old && !(LIVE_OK && LIVE.state === 'loading') ? `<span class="warn">Daten älter als 20 Stunden${LIVE_OK ? ' – Aktualisieren tippen' : ''}</span>` : '')
     + (LIVE_OK ? `<button class="refresh" id="refresh" type="button" ${LIVE.state === 'loading' ? 'disabled' : ''}>Aktualisieren</button>` : '');
   const rb = $('#refresh'); if (rb) rb.onclick = () => refreshLive();
-  $('#foot').textContent = `Datenstand ${new Date(C.generated).toLocaleString('de-CH', {timeZone:'Europe/Zurich'})}. Touren: ${T.length} (SAC-Skitourenkarte, ganze Schweiz), Orte: ${P.origins.length}, Parkplätze: ${P.dests.length}, Schneemessstationen: ${(C.snow && C.snow.st.length) || 0}.`;
+  $('#foot').innerHTML = `<p class="sos"><b>Notfall:</b> <a href="tel:1414">Rega 1414</a> · <a href="tel:112">Euro-Notruf 112</a> · Lawinenverschüttete: sofort selbst suchen (LVS, Sonde, Schaufel), dann alarmieren.</p>` + esc(`Datenstand ${new Date(C.generated).toLocaleString('de-CH', {timeZone:'Europe/Zurich'})}. Touren: ${T.length} (SAC-Skitourenkarte, ganze Schweiz), Orte: ${P.origins.length}, Parkplätze: ${P.dests.length}, Schneemessstationen: ${(C.snow && C.snow.st.length) || 0}.`);
 }
 
 /* ---------- map ---------- */
@@ -1303,6 +1350,8 @@ $('#list').addEventListener('click', e => {
   if (gx) { saveGpx(T.find(x => x.id === gx.dataset.gpx)); return; }
   const sh = e.target.closest('[data-share]');
   if (sh) { shareTour(T.find(x => x.id === sh.dataset.share)); return; }
+  const dy = e.target.closest('[data-day]');
+  if (dy) { if (+dy.dataset.day !== S.day) { S.day = +dy.dataset.day; S.dayIso = DAYS[S.day]; drawSegs(); save(); update(); select(dy.dataset.for, true); } return; }
   if (e.target.closest('a, .cbody')) return;   // Links und aufgeklappter Teil: kein Zuklappen
   const h = e.target.closest('[data-head]'); if (!h) return;
   const id = h.dataset.head;
