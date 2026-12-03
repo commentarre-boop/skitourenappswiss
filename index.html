@@ -115,7 +115,7 @@ input[type=range]:focus-visible::-moz-range-thumb{outline:3px solid var(--acc);o
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .fig svg text{paint-order:stroke;stroke:var(--mapbg);stroke-width:3.5px;stroke-linejoin:round}
 #map[hidden]{display:none}
-.mk2{all:unset;box-sizing:border-box;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 12px/1 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 3px rgb(0 0 0/.35)}
+.mk2{all:unset;position:absolute;top:0;left:0;box-sizing:border-box;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 12px/1 Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 3px rgb(0 0 0/.35)}
 .mk2.good{background:var(--good)}.mk2.mid{background:var(--mid)}.mk2.bad{background:var(--bad)}
 .mk2.sel{outline:3px solid var(--acc);outline-offset:2px}
 .mk2:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -472,7 +472,7 @@ body.noscroll{overflow:hidden}
       <div>
         <h3>Touren, Niveau, Anfahrt</h3>
         <ul><li>Alle Skitouren der SAC-Karte mit Start an einer offenen Strasse oder Bergbahn, ohne Hüttentouren.</li>
-          <li>Touren über deinem Niveau sind ausgeblendet, Hochtouren auch (Gipfel ab 3800 m, Bahn ab ca. 1 h oder über 5 km Gletscher; einblendbar).</li>
+          <li>Touren über deinem Niveau sind ausgeblendet. Das Niveau gilt für die ganze Stufe: WS umfasst WS−, WS und WS+. Hochtouren auch (Gipfel ab 3800 m, Bahn ab ca. 1 h oder über 5 km Gletscher; einblendbar).</li>
           <li>Anreise: Autofahrzeit ab deinem Ort plus geschätzte Bahnfahrt. Gesperrte Pässe werden umfahren, Autoverlad ist eingerechnet.</li></ul>
       </div>
       <div>
@@ -1037,8 +1037,9 @@ function evalTour(t, day) {
     const wx = evalWx(t, day, av);
     const sn = evalSnow(t);
     const g = GRADE[t.grade] ?? 2;
-    const tooHard = g > S.lvl + 0.34;
-    const dScore = g <= S.lvl ? 100 - (S.lvl - g) * 30 : 40, above = !tooHard && g > S.lvl + 0.01;
+    // Niveau = ganze Stufe: WS umfasst WS-, WS und WS+ (ZS- gehört zu ZS). Leichtere Stufen etwas weniger Punkte.
+    const tooHard = g > S.lvl + 0.34, gLo = S.lvl - 0.34;
+    const dScore = g >= gLo ? 100 : 100 - (gLo - g) * 30, above = false;
     const noLoc = !curOrigin();
     const far = !noLoc && (tr == null || tr > S.drive);
     const hrs = tourHours(t);
