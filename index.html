@@ -404,7 +404,7 @@ body.noscroll{overflow:hidden}
       <div class="g gdrive"><label for="drive">Max. Anreise (Auto + Bahn): <b id="driveV"></b></label><input id="drive" type="range" min="30" max="240" step="15"></div>
       <div class="g gdrive"><span class="lbl" id="hL">Aufstieg: <b id="minHV"></b></span><div class="dual" id="dH" role="group" aria-labelledby="hL"><span class="fill"></span><input id="minH" type="range" min="0" max="6" step="0.5" aria-label="Aufstieg mindestens (Stunden)"><input id="maxH" type="range" min="0" max="6" step="0.5" aria-label="Aufstieg höchstens (Stunden)"></div></div>
       <div class="g gdrive"><span class="lbl" id="hmL">Höhenmeter: <b id="minHmV"></b></span><div class="dual" id="dHm" role="group" aria-labelledby="hmL"><span class="fill"></span><input id="minHm" type="range" min="0" max="2000" step="100" aria-label="Höhenmeter mindestens"><input id="maxHm" type="range" min="0" max="2000" step="100" aria-label="Höhenmeter höchstens"></div></div>
-      <div class="g"><span class="lbl" id="glL">Hochtouren (Gletscher)</span><div class="seg" id="glS" role="group" aria-labelledby="glL"></div></div>
+      <div class="g"><span class="lbl" id="glL">Touren über Gletscher</span><div class="seg" id="glS" role="group" aria-labelledby="glL"></div><p class="note" id="glNote"></p></div>
       <div class="g"><span class="lbl" id="modeL">Lawinen-Haltung</span><div class="seg" id="mode" role="group" aria-labelledby="modeL"></div><p class="note" id="modeNote"></p></div>
       <div class="g" id="notifyG" hidden><span class="lbl" id="notifyL">Melden, wenn ein Favorit gut wird</span><div class="seg" id="notify" role="group" aria-labelledby="notifyL"></div><p class="note" id="notifyNote"></p></div>
     </div>
@@ -472,7 +472,7 @@ body.noscroll{overflow:hidden}
       <div>
         <h3>Touren, Niveau, Anfahrt</h3>
         <ul><li>Alle Skitouren der SAC-Karte mit Start an einer offenen Strasse oder Bergbahn, ohne Hüttentouren.</li>
-          <li>Touren über deinem Niveau sind ausgeblendet, Hochtouren über Gletscher auch (einblendbar).</li>
+          <li>Touren über deinem Niveau sind ausgeblendet, Hochtouren auch (Gipfel ab 3800 m, Bahn ab ca. 1 h oder über 5 km Gletscher; einblendbar).</li>
           <li>Anreise: Autofahrzeit ab deinem Ort plus geschätzte Bahnfahrt. Gesperrte Pässe werden umfahren, Autoverlad ist eingerechnet.</li></ul>
       </div>
       <div>
@@ -507,9 +507,9 @@ const DEF_W = {a:35, w:20, s:25, d:10, t:10};
 const W_VER = 3;   // bei geänderter Standard-Gewichtung erhöhen: alte gespeicherte Gewichte verfallen
 /* Alle Eingaben bleiben gespeichert (Browser bzw. App): Standort inkl. GPS, Tag, Niveau, Filter, Gewichtung, Favoriten, 3D-Karte */
 const H_MAX = 6, HM_MAX = 2000;   // Reglerende = „egal“
-const S = {loc:null, day:0, dayIso:null, lvl:2, drive:120, minH:0, maxH:H_MAX, minHm:0, maxHm:HM_MAX, mode:0, gl:0, w:{...DEF_W}, all:false, sel:null, more:false,
+const S = {loc:null, day:0, dayIso:null, lvl:2, drive:120, minH:0, maxH:H_MAX, minHm:0, maxHm:HM_MAX, mode:0, gt:1, w:{...DEF_W}, all:false, sel:null, more:false,
   fav:[], view:'all', log:{}, gps:null, notify:false, base3d:'winter', lay3d:{slope:true, ski:true, wild:true}, lay2d:{ski:true, slope:false, wild:false}};
-try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(S, s, {w:{...DEF_W, ...(s.wv === W_VER ? (s.w || {}) : {})}, sel:null, all:false, more:false}); if (!('view' in s) && s.favOnly) S.view = 'fav'; } catch(e) {}   // alte Speicherstände: favOnly
+try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(S, s, {w:{...DEF_W, ...(s.wv === W_VER ? (s.w || {}) : {})}, sel:null, all:false, more:false}); if (!('view' in s) && s.favOnly) S.view = 'fav'; if (!('gt' in s) && s.gl) S.gt = 2; } catch(e) {}   // alte Speicherstände: favOnly
 if (!Array.isArray(S.fav)) S.fav = [];
 if (!['all', 'fav', 'done'].includes(S.view)) S.view = 'all';
 delete S.favOnly;
@@ -526,7 +526,7 @@ if (!S.lay3d || typeof S.lay3d !== 'object') S.lay3d = {slope:true, ski:true, wi
 if (S.lay3d.wild === undefined) S.lay3d.wild = true;
 if (!S.lay2d || typeof S.lay2d !== 'object') S.lay2d = {ski:true, slope:false, wild:false};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({loc:S.loc, dayIso:DAYS[S.day] || S.dayIso, lvl:S.lvl, drive:S.drive, minH:S.minH, maxH:S.maxH, minHm:S.minHm, maxHm:S.maxHm,
-  mode:S.mode, gl:S.gl, w:S.w, wv:W_VER, fav:S.fav, view:S.view, log:S.log, gps:S.gps, base3d:S.base3d, lay3d:S.lay3d, lay2d:S.lay2d, notify:S.notify})); } catch(e) {} syncRunner(); };
+  mode:S.mode, gt:S.gt, w:S.w, wv:W_VER, fav:S.fav, view:S.view, log:S.log, gps:S.gps, base3d:S.base3d, lay3d:S.lay3d, lay2d:S.lay2d, notify:S.notify})); } catch(e) {} syncRunner(); };
 
 let T = [], P = null, MAP = null, C = null, DAYS = [], RES = [], LINES = null, linesP = null, WILD = {z:{}, j:{}};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
@@ -542,7 +542,7 @@ const runnerData = () => {
   const favs = S.fav.map(id => T.find(x => x.id === id)).filter(Boolean), tr = {};
   for (const t of favs) { const v = travel(t); if (v != null) tr[t.id] = v; }
   return {on:!!S.notify, favs:favs.map(({sac, steep, ...t}) => t), tr,
-    s:{loc:S.loc, lvl:S.lvl, drive:S.drive, minH:S.minH, maxH:S.maxH, minHm:S.minHm, maxHm:S.maxHm, mode:S.mode, gl:S.gl, w:S.w}};
+    s:{loc:S.loc, lvl:S.lvl, drive:S.drive, minH:S.minH, maxH:S.maxH, minHm:S.minHm, maxHm:S.maxHm, mode:S.mode, gt:S.gt, w:S.w}};
 };
 const pushRunner = () => BR().dispatchEvent({label:BR_LABEL, event:'sync', details:runnerData()});
 function syncRunner() {
@@ -684,7 +684,9 @@ function setupControls() {
       S.mode = +v; drawSegs(); save(); update();
       toast(`${S.mode ? 'Vorsichtig' : 'Standard'}: ${nG()} statt ${g0} Touren grün`);
     });
-    seg($('#glS'), [['Ausblenden', 0], ['Anzeigen', 1]], S.gl ? 1 : 0, v => { S.gl = +v; drawSegs(); save(); update(); });
+    seg($('#glS'), [['Keine', 0], ['Tagestouren', 1], ['Alle', 2]], S.gt, v => { S.gt = +v; drawSegs(); save(); update(); });
+    $('#glNote').textContent = ['Keine Touren über Gletscher.', 'Ohne Hochtouren: Gipfel ab 3800 m, Bahn ab ca. 1 h (z. B. Jungfraujoch) oder über 5 km Gletscher.',
+      'Auch Hochtouren, z. B. ab Jungfraujoch oder Klein Matterhorn.'][S.gt];
     $('#modeNote').textContent = S.mode ? 'Hänge 5° flacher: Stufe 2 bis 35°, Stufe 3 bis 30°.' : 'Faustregel SLF: Stufe 2 bis 40°, Stufe 3 bis 35°.';
     if (BR()) seg($('#notify'), [['Aus', 0], ['Ein', 1]], S.notify ? 1 : 0, v => setNotify(+v === 1));
   };
@@ -766,9 +768,11 @@ function rangeTxt(lo, hi, max, f) {
 }
 function sumText() {
   const lv = LVLS.find(x => x[1] === S.lvl);
-  $('#ctlsumT').innerHTML = `<b>${esc(S.loc ? locLabel() : 'Standort wählen')}</b> · ${esc(dlab(DAYS[S.day]))} · ${lv ? lv[0] : ''} · max ${fmtMin(S.drive).replace(' 00', '')}${S.minH || S.maxH < H_MAX ? ` · ${rangeTxt(S.minH, S.maxH, H_MAX, fmtH)}` : ''}${S.minHm || S.maxHm < HM_MAX ? ` · ${rangeTxt(S.minHm, S.maxHm, HM_MAX, fmtHm)}` : ''}${S.mode ? ' · vorsichtig' : ''}${S.gl ? ' · mit Gletscher' : ''}`;
+  $('#ctlsumT').innerHTML = `<b>${esc(S.loc ? locLabel() : 'Standort wählen')}</b> · ${esc(dlab(DAYS[S.day]))} · ${lv ? lv[0] : ''} · max ${fmtMin(S.drive).replace(' 00', '')}${S.minH || S.maxH < H_MAX ? ` · ${rangeTxt(S.minH, S.maxH, H_MAX, fmtH)}` : ''}${S.minHm || S.maxHm < HM_MAX ? ` · ${rangeTxt(S.minHm, S.maxHm, HM_MAX, fmtHm)}` : ''}${S.mode ? ' · vorsichtig' : ''}${[' · ohne Gletscher', '', ' · mit Hochtouren'][S.gt] ?? ''}`;
 }
 /* RUNNER:BEGIN – Bewertung bis RUNNER:END: scripts/build-www.mjs kopiert sie für die Android-Benachrichtigung nach www/runners/check.js */
+// Hochtour: Gletscher und hochalpin (Gipfel ab 3800 m, Bahn ab ca. 1 h wie Jungfraujoch/Klein Matterhorn, oder über 5 km Gletscher)
+const hochOf = t => !!t.gl && (t.elev >= 3800 || (t.liftMin || 0) >= 55 || t.gl >= 5000);
 /* Aufstiegszeit in Stunden: SAC-Angabe ("05:00 h", "1:30-2 h"), sonst 400 Hm pro Stunde */
 function tourHours(t) {
   const m = String(t.time || '').match(/(\d+):(\d{2})/);
@@ -1040,7 +1044,7 @@ function evalTour(t, day) {
     const hrs = tourHours(t);
     const short = (S.minH > 0 && hrs < S.minH - 0.01) || (S.minHm > 0 && t.ascent < S.minHm);
     const long = (S.maxH < H_MAX && hrs > S.maxH + 0.01) || (S.maxHm < HM_MAX && t.ascent > S.maxHm);
-    const glacier = !!t.gl && !S.gl;
+    const gt = S.gt ?? 1, glacier = !!t.gl && (gt === 0 || (gt === 1 && hochOf(t)));
     const tScore = noLoc ? 50 : tr == null ? 0 : tr <= 30 ? 100 : clamp(100 * (S.drive - tr) / Math.max(1, S.drive - 30), 0, 100);
     const ns = snowUntil(t, day), pv = DAYS.indexOf(day) >= PREV;
     const comb = ws => {
@@ -1111,7 +1115,8 @@ function pointsOf(r) {
   wx.chips.forEach(([s, c]) => add(cl(c), s));
   if (W && W.t9 != null) add('info', `Morgens ${W.t9 > 0 ? '+' : W.t9 < -0.5 ? '−' : ''}${Math.abs(Math.round(W.t9))}°${W.fl != null ? `, Nullgradgrenze ${Math.round(W.fl / 50) * 50} m` : ''}`);
   // Tour und Anreise
-  if (t.gl) add('warn', `Hochtour: ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km über Gletscher, Seil und Spaltenbergung nötig`);
+  if (t.gl) add('warn', hochOf(t) ? `Hochtour: ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km über Gletscher, Seil und Spaltenbergung nötig`
+    : `Gletscher: ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km, Spalten möglich`);
   if (r.tooHard) add('bad', `Schwieriger als dein Niveau (${t.grade})`);
   else if (r.above) add('warn', `Etwas schwieriger als dein Niveau (${t.grade})`);
   if (r.far) add('warn', `Anfahrt länger als dein Limit (${fmtMin(r.tr)})`);
@@ -1127,7 +1132,7 @@ function pointsOf(r) {
 /* Kopfzeile: Fazit in wenigen Worten */
 function headOf(r) {
   const {av, sn, wx} = r, why = [];
-  const but = [r.t.gl ? 'Hochtour über Gletscher' : '', r.above ? 'etwas über deinem Niveau' : ''].filter(Boolean).join(', ');
+  const but = [hochOf(r.t) ? 'Hochtour über Gletscher' : '', r.above ? 'etwas über deinem Niveau' : ''].filter(Boolean).join(', ');
   if (r.verdict === 'good') return ['good', but ? `Gute Verhältnisse, aber: ${but}` : r.pow ? 'Top: Pulver und passende Lawinenlage' : 'Gute Wahl: Verhältnisse passen'];
   if (av.amp === 'bad') why.push(av.margin < -1.5 ? 'zu steil für die Lawinenlage' : 'Lawinengefahr zu hoch');
   else if (av.amp === 'mid') why.push(av.margin < 1.5 ? 'Steilhänge knapp an der Grenze' : 'heikle Lawinenlage');
@@ -1294,7 +1299,7 @@ function cardHTML(r, i) {
   const drive = r.noLoc ? 'Anfahrt: Standort wählen' : `<b>${fmtMin(r.tr)}</b> ab ${esc(locLabel())}${t.lift ? ` <span class="nw" title="Auto ${fmtMin(r.dr)}, Bahn ca. ${fmtMin(t.liftMin)}">inkl. Bahn</span>` : ''}`;
   const off = r.tooHard ? ['über deinem Niveau', ' hard'] : r.far ? ['Anfahrt zu lang', ''] : r.short ? ['kürzer als gewünscht', ''] : r.long ? ['länger als gewünscht', ''] : r.above ? ['etwas über deinem Niveau', ''] : null;
   const sub = [esc(t.route), `<b>${t.elev} m</b>`, `<b>${t.ascent} Hm</b>`, `<b>${esc(t.grade)}</b>`, t.time ? `<b>${esc(fmtT(t.time))}</b>` : '', drive,
-    t.gl ? `<span class="gl" title="Route ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km auf Gletscher">Hochtour</span>` : '',
+    t.gl ? `<span class="gl" title="Route ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km auf Gletscher">${hochOf(t) ? 'Hochtour' : 'Gletscher'}</span>` : '',
     r.pow ? `<span class="pow" title="Ca. ${r.pow} cm Neuschnee, wenig Wind, kalt genug">Pulver wahrscheinlich</span>` : '',
     r.pv && r.wx.chance != null ? `<span class="pvc" title="Vorschau: Chance auf trockenes Wetter und Wind unter 40 km/h">Tourenwetter ${r.wx.chance} %</span>` : '']
     .filter(Boolean).join('&nbsp;<i aria-hidden="true">·</i> ') + (off ? `&nbsp;<i aria-hidden="true">·</i> <span class="off${off[1]}">${off[0]}</span>` : '');
@@ -1519,7 +1524,7 @@ function listHTML() {
   const tooHard = RES.filter(r => r.tooHard).length, gl = RES.filter(r => r.glacier && !r.tooHard).length, far = RES.filter(r => r.far && !r.tooHard && !r.glacier).length,
     short = RES.filter(r => (r.short || r.long) && !r.far && !r.tooHard && !r.glacier).length;
   $('#listSub').textContent = S.view === 'fav' ? `${favs.length} Favoriten, aktuelle Bewertung` : S.view === 'done' ? `${dones.length} gemachte Touren, zuletzt gemachte zuerst` : `${RES.length - hid} von ${RES.length} Touren`;
-  const parts = [far ? `${far} Touren liegen über ${fmtMin(S.drive).replace(' 00', '')} Anfahrt` : '', tooHard ? `${tooHard} sind über deinem Niveau` : '', gl ? `${gl} sind Hochtouren über Gletscher` : '', short ? `${short} passen nicht zu Aufstieg/Höhenmeter` : ''].filter(Boolean);
+  const parts = [far ? `${far} Touren liegen über ${fmtMin(S.drive).replace(' 00', '')} Anfahrt` : '', tooHard ? `${tooHard} sind über deinem Niveau` : '', gl ? (S.gt ? `${gl} sind Hochtouren` : `${gl} führen über Gletscher`) : '', short ? `${short} passen nicht zu Aufstieg/Höhenmeter` : ''].filter(Boolean);
   $('#hiddenNote').innerHTML = hid && !own ? `${parts.join(', ')}. <button class="linkbtn" id="allBtn" type="button">${S.all ? 'Ausblenden' : 'Trotzdem anzeigen'}</button>` : '';
   const ab = $('#allBtn'); if (ab) ab.onclick = () => { S.all = !S.all; update(); };
 }
