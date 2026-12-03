@@ -38,13 +38,12 @@ jobs:
           git diff --cached --quiet || git commit -m "Daten aktualisiert $(date -u +%Y-%m-%dT%H:%MZ)"
           git push
 
-  deploy:
+  # Paket bauen und veröffentlichen in getrennten Jobs: GitHub braucht nach dem Hochladen einen Moment,
+  # bis das Paket für den Veröffentlichungsschritt sichtbar ist („No artifacts named github-pages“).
+  build:
     needs: [update]
     if: always() && (needs.update.result == 'success' || needs.update.result == 'skipped')
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,5 +52,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
+
+  deploy:
+    needs: [build]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - run: sleep 15
       - id: deployment
         uses: actions/deploy-pages@v4
