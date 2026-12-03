@@ -60,8 +60,8 @@ button{font:inherit;color:inherit}
 .ac{position:relative;width:min(300px,100%)}
 .gloc{flex:1 1 220px;max-width:260px}
 .ctlsum{display:none}
-input[type=text]{width:100%;font:16px Inter,sans-serif;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
-input[type=text]:focus{outline:2px solid var(--acc);outline-offset:1px}
+input[type=text],input[type=search]{width:100%;font:16px Inter,sans-serif;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+input[type=text]:focus,input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
 .acl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;list-style:none;margin:0;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0/.12);max-height:300px;overflow:auto}
 .acl li{padding:8px 10px;border-radius:7px;cursor:pointer;font-size:15px}
 .acl li[aria-selected=true],.acl li:hover{background:var(--panel2)}
@@ -221,7 +221,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .act:hover{background:var(--panel2)}
 .act svg{width:16px;height:16px;flex:none}
 @media(max-width:600px){.acts{grid-column:1/-1}.act{flex:1 1 auto;justify-content:center}}
-.listtools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.listtools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.tsearch{position:relative;flex:1 1 260px;max-width:440px}
+.tsearch input{padding-left:40px}
+.tsearch svg{position:absolute;left:13px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:var(--mut);pointer-events:none}
+@media(max-width:600px){.tsearch{flex-basis:100%;max-width:none}}
+.rank.na{font-size:20px;opacity:.7}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);z-index:200;background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:14px;box-shadow:0 8px 24px rgb(0 0 0/.25);max-width:calc(100% - 40px);overflow-wrap:anywhere}
+.toast[hidden]{display:none}
 .prof{margin-top:4px}
 .prof svg{width:100%;height:auto;display:block}
 .prof text{font-size:11px;fill:var(--mut);font-family:Inter,sans-serif}
@@ -300,7 +307,7 @@ body.noscroll{overflow:hidden}
     <div class="bestcol" id="best"><div class="loading">Bulletin, Wetter und Fahrzeiten werden geladen …</div></div>
     <div class="listcol">
       <div class="listhead"><h2>Rangliste</h2><span id="listSub"></span></div>
-      <div class="listtools"><div class="seg" id="favSeg" role="group" aria-label="Anzeige"></div></div>
+      <div class="listtools"><div class="tsearch" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Tour suchen: Gipfel, Ort, Region" aria-label="Tour suchen (Gipfel, Ausgangsort, Region)" autocomplete="off" spellcheck="false" enterkeyhint="search"></div><div class="seg" id="favSeg" role="group" aria-label="Anzeige"></div></div>
       <ol class="list" id="list"></ol>
       <p class="note" id="hiddenNote"></p>
     </div>
@@ -428,7 +435,7 @@ Promise.all(['tours.json','places.json','map.json','conditions.json'].map(getJSO
   if (S.loc === GPS_NAME && S.gps) addGpsOrigin(S.gps, null);
   if (S.loc && !P.byName.has(S.loc)) S.loc = null;
   S.fav = S.fav.filter(id => T.some(x => x.id === id));
-  setupDays(); setupControls(); setupFold(); paintRanges(); update();
+  setupDays(); setupControls(); setupFold(); paintRanges(); update(); openFromHash();
   loadLines().catch(() => {});
   if (LIVE_OK) { setupNative(); refreshLive(); if (S.loc) liveTravelFor(P.byName.get(S.loc)); }
 }).catch(err => {
@@ -972,7 +979,7 @@ function cardHTML(r, i) {
   const drive = r.noLoc ? '<span>Anfahrt: Standort wählen</span>' : `<span><b>${fmtMin(r.tr)}</b> ab ${esc(locLabel())}${t.lift ? ' + Bahn' : ''}</span>`;
   const steep = t.steep && t.steep[2] >= 60 ? `<span class="chip warn" title="swisstopo-Hangneigungskarte entlang der SAC-Linie">Steilstellen: ${t.steep[2]} m ab 40°${t.steep[3] >= 30 ? `, ${t.steep[3]} m ab 45°` : ''}</span>` : '';
   return `<li class="card${S.sel === t.id ? ' sel' : ''}" id="c_${t.id}" data-id="${t.id}">
-    <div class="rank num">${i + 1}</div>
+    ${i == null ? '<div class="rank num na" title="Nicht in deiner Rangliste (Filter)">–</div>' : `<div class="rank num">${i + 1}</div>`}
     <div>
       <div class="ttl"><h3><button type="button" data-pick="${t.id}">${esc(t.name)}</button></h3><button class="fav" type="button" data-fav="${t.id}" aria-pressed="${fav}" aria-label="${fav ? 'Aus Favoriten entfernen' : 'Als Favorit merken'}" title="${fav ? 'Favorit' : 'Merken'}">${fav ? '★' : '☆'}</button><span>${esc(t.regionName || '')}</span></div>
       <div class="route">${esc(t.route)}</div>
@@ -981,10 +988,12 @@ function cardHTML(r, i) {
     <div class="score ${r.verdict}" title="Gesamtwertung von 100">${r.tot}</div>
     <div class="chips">${dangerChip(r.av)}${prog}${snowChip(r.sn)}${windChip(r.wx)}${wxChips(r.wx)}${steep}${avChips}${wxCh}${t.lift ? `<span class="chip warn">Bahn (${esc(t.lift)}): Öffnungszeiten prüfen</span>` : ''}${wildChip(t)}${r.tooHard ? '<span class="chip alert">Über deinem Niveau</span>' : ''}${r.far ? '<span class="chip warn">Ausserhalb Anfahrtslimit</span>' : ''}${r.short ? '<span class="chip">Kürzer als gewünscht</span>' : r.long ? '<span class="chip">Länger als gewünscht</span>' : ''}</div>
     <p class="why">${whyLine(r)}</p>
-    <div class="acts">${LIVE_OK ? `<button class="act" type="button" data-3d="${t.id}">${ICON3D}3D-Gelände</button>` : `<a class="act" href="${map3dUrl(t)}">${ICON3D}3D-Karte</a>`}<a class="act" href="${esc(guruUrl(t))}">${ICONG}Skitourenguru</a>${t.sac && /^https:\/\/www\.sac-cas\.ch\//.test(t.sac) ? `<a class="act" href="${esc(t.sac)}">${ICONS}SAC-Route</a>` : ''}</div>
+    <div class="acts">${LIVE_OK ? `<button class="act" type="button" data-3d="${t.id}">${ICON3D}3D-Gelände</button>` : `<a class="act" href="${map3dUrl(t)}">${ICON3D}3D-Karte</a>`}<a class="act" href="${esc(guruUrl(t))}">${ICONG}Skitourenguru</a>${t.sac && /^https:\/\/www\.sac-cas\.ch\//.test(t.sac) ? `<a class="act" href="${esc(t.sac)}">${ICONS}SAC-Route</a>` : ''}${LIVE_OK ? `<button class="act" type="button" data-gpx="${t.id}">${ICONDL}GPX</button>` : ''}${shareBase() ? `<button class="act" type="button" data-share="${t.id}">${ICONSH}Teilen</button>` : ''}</div>
     <details class="more"><summary>Details: Höhenprofil, Bulletin, Schnee, Wind pro Stunde</summary>${detailsHTML(r)}</details>
   </li>`;
 }
+const ICONDL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+const ICONSH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 const ICON3D = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 20l7-12 4 6 3-4 6 10z"/></svg>';
 const ICONG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></svg>';
 const ICONS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 19c4-1 6-5 8-9s5-6 8-6"/><circle cx="4" cy="19" r="1.5"/></svg>';
@@ -1005,11 +1014,34 @@ function update() {
   RES = evaluate();
   const favs = RES.filter(r => S.fav.includes(r.t.id));
   if (S.favOnly && !favs.length) S.favOnly = false;
-  const vis = S.favOnly ? favs : RES.filter(r => S.all || !r.hidden);
-  const hid = RES.length - RES.filter(r => !r.hidden).length;
   const hint = !curOrigin() ? `<div class="hint"><b>Standort wählen</b> (Ort, PLZ${LIVE_OK ? ' oder GPS' : ''}), dann rechnet die App die Autofahrzeit zu jeder Tour. Bis dahin zählt die Anfahrt nicht.</div>` : '';
   $('#best').innerHTML = hint + bestHTML(RES.find(r => !r.hidden));
   seg($('#favSeg'), [['Alle Touren', 0], [`★ Favoriten${S.fav.length ? ' (' + S.fav.length + ')' : ''}`, 1]], S.favOnly ? 1 : 0, v => { S.favOnly = v === '1'; save(); update(); });
+  renderList();
+  status(); drawMap(); wxSection(); sumText();
+}
+function renderList() {
+  if (!RES.length) return;
+  const openIds = [...document.querySelectorAll('#list details.more[open]')].map(d => d.closest('.card').dataset.id);
+  listHTML();
+  openIds.forEach(id => { const d = document.querySelector(`#c_${CSS.escape(id)} details.more`); if (d) d.open = true; });
+}
+function listHTML() {
+  const favs = RES.filter(r => S.fav.includes(r.t.id));
+  const vis = S.favOnly ? favs : RES.filter(r => S.all || !r.hidden);
+  const hid = RES.length - RES.filter(r => !r.hidden).length;
+  const q = (S.q || '').trim();
+  if (q.length >= 2) {   // Suche über alle Touren, auch über die durch Filter ausgeblendeten
+    const hits = searchRes(q), rk = new Map(RES.filter(r => S.all || !r.hidden).map((r, i) => [r.t.id, i]));
+    const shown = S.qMore ? hits : hits.slice(0, 20);
+    $('#list').innerHTML = (hits.length ? '' : `<li class="empty">Keine Tour gefunden für „${esc(q)}“. Gesucht wird in Gipfel, Route, Ausgangsort und Region.</li>`)
+      + shown.map(r => cardHTML(r, rk.has(r.t.id) ? rk.get(r.t.id) : null)).join('')
+      + (hits.length > shown.length ? `<li><button class="linkbtn" id="moreBtn" type="button">Weitere ${hits.length - shown.length} Treffer anzeigen</button></li>` : '');
+    const mb = $('#moreBtn'); if (mb) mb.onclick = () => { S.qMore = true; renderList(); };
+    $('#listSub').textContent = `${hits.length} Treffer in allen ${RES.length} Touren, Bewertung für ${dlab(DAYS[S.day])}`;
+    $('#hiddenNote').textContent = hits.some(r => r.hidden) ? 'Auch Touren ausserhalb deiner Filter sind bewertet; der Grund steht als Hinweis auf der Karte, die Rangnummer fehlt („–“).' : '';
+    return;
+  }
   const shown = S.more || S.favOnly ? vis : vis.slice(0, 12);
   const empty = S.favOnly || vis.length ? '' : '<li class="empty">Keine Tour passt zu deinen Filtern.</li>';
   $('#list').innerHTML = (S.favOnly && !favs.length ? '<li class="empty">Noch keine Favoriten: tippe bei einer Tour auf den Stern ☆.</li>' : '')
@@ -1020,8 +1052,110 @@ function update() {
   const parts = [far ? `${far} Touren liegen über ${fmtMin(S.drive).replace(' 00', '')} Anfahrt` : '', tooHard ? `${tooHard} sind über deinem Niveau` : '', short ? `${short} passen nicht zu Aufstieg/Höhenmeter` : ''].filter(Boolean);
   $('#hiddenNote').innerHTML = hid && !S.favOnly ? `${parts.join(', ')}. <button class="linkbtn" id="allBtn" type="button">${S.all ? 'Ausblenden' : 'Trotzdem anzeigen'}</button>` : '';
   const ab = $('#allBtn'); if (ab) ab.onclick = () => { S.all = !S.all; update(); };
-  status(); drawMap(); wxSection(); sumText();
 }
+
+/* ---------- Suche ---------- */
+const HAY = new Map();
+const hayOf = t => { let h = HAY.get(t.id); if (!h) { h = norm([t.name, t.route, t.regionName, t.park, t.lift].filter(Boolean).join(' | ')); HAY.set(t.id, h); } return h; };
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function searchRes(q) {
+  const toks = norm(q).split(/[\s,;/]+/).filter(Boolean);
+  if (!toks.length) return [];
+  // kurze Wörter (unter 4 Zeichen) nur am Wortanfang, längere auch mitten im Wort („horn“ findet „Schwarzhorn“)
+  const ws = toks.map(k => new RegExp('(^|[^a-z0-9])' + reEsc(k)));
+  const out = [];
+  for (const r of RES) {
+    const h = hayOf(r.t), n = norm(r.t.name);
+    let m = 0, ok = true;
+    for (let i = 0; i < toks.length && ok; i++) {
+      const k = toks[i];
+      if (ws[i].test(n)) m += 0; else if (k.length >= 4 && n.includes(k)) m += 1;
+      else if (ws[i].test(h)) m += 2; else if (k.length >= 4 && h.includes(k)) m += 3; else ok = false;
+    }
+    if (ok) out.push([m + (n.startsWith(toks[0]) ? 0 : 0.5), r]);
+  }
+  return out.sort((a, b) => a[0] - b[0] || b[1].tot - a[1].tot).map(x => x[1]);
+}
+{
+  const qEl = $('#q'); let qT = null;
+  const run = () => { S.q = qEl.value; S.qMore = false; renderList(); };
+  qEl.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(run, 120); });
+  qEl.addEventListener('search', run);
+  qEl.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && qEl.value) { qEl.value = ''; run(); e.stopPropagation(); }
+    else if (e.key === 'Enter') { clearTimeout(qT); run(); qEl.blur(); }
+  });
+}
+
+/* ---------- GPX und Teilen ---------- */
+const NSHARE = () => NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.SkiShare;
+const shareBase = () => window.__SKI_PUB__ || (window.__SKI_LIVE__ === true && /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '');
+let toastT = null;
+function toast(msg) {
+  let el = $('#toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200);
+}
+const slug = t => norm(t.name).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || t.id;
+function gpxOf(t) {
+  const ln = lineOf(t) || [t.startLL, t.summit];
+  const pr = LINES && LINES[t.id] && LINES[t.id].pr, h = pr && pr.h && pr.h.length > 1 ? pr.h : null;
+  const d = [0]; for (let i = 1; i < ln.length; i++) d.push(d[i - 1] + kmD(ln[i - 1][0], ln[i - 1][1], ln[i][0], ln[i][1]));
+  const len = d[d.length - 1] || 1;
+  // Höhe aus dem swisstopo-Profil (gleichmässig über die Routenlänge verteilt)
+  const ele = i => { if (!h) return null; const x = d[i] / len * (h.length - 1), k = Math.min(h.length - 2, Math.floor(x)); return Math.round(h[k] + (h[k + 1] - h[k]) * (x - k)); };
+  const pt = (tag, ll, e, inner = '') => `<${tag} lat="${(+ll[0]).toFixed(6)}" lon="${(+ll[1]).toFixed(6)}">${e != null ? `<ele>${e}</ele>` : ''}${inner}</${tag}>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Skitouren-Planer" xmlns="http://www.topografix.com/GPX/1/1">
+<metadata><name>${esc(t.name)}</name><desc>${esc(t.route)} · ${t.elev} m · ${t.ascent} Hm · ${esc(t.grade)} · Linie SAC-Skitourenkarte (swisstopo), ohne Gewähr</desc></metadata>
+${pt('wpt', ln[0], t.startElev, `<name>Start ${t.startElev} m</name>`)}
+${pt('wpt', ln[ln.length - 1], t.elev, `<name>${esc(t.name)} ${t.elev} m</name>`)}
+<trk><name>${esc(t.name)}: ${esc(t.route)}</name><trkseg>
+${ln.map((ll, i) => pt('trkpt', ll, ele(i))).join('\n')}
+</trkseg></trk>
+</gpx>
+`;
+}
+async function saveGpx(t) {
+  if (!t) return;
+  try { await loadLines(); } catch (e) { /* ohne Linie: nur Start und Gipfel */ }
+  const data = gpxOf(t), name = slug(t) + '.gpx', N = NSHARE();
+  if (N) { try { await N.shareFile({name, mime:'application/gpx+xml', data}); } catch (e) { toast('GPX konnte nicht geteilt werden.'); } return; }
+  const file = typeof File === 'function' ? new File([data], name, {type:'application/gpx+xml'}) : null;
+  if (file && matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file], title:t.name}); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(new Blob([data], {type:'application/gpx+xml'}));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast(`GPX gespeichert: ${name}`);
+}
+async function shareTour(t) {
+  if (!t) return;
+  const r = RES.find(x => x.t.id === t.id), url = shareBase() + '#t=' + encodeURIComponent(t.id);
+  const title = `Skitour ${t.name}`;
+  const text = `${t.name} (${t.elev} m, ${t.ascent} Hm, ${t.grade}) – ${t.route}.${r ? ` Skitouren-Planer für ${dlab(DAYS[S.day])}: ${r.tot}/100.` : ''}`;
+  const N = NSHARE();
+  try {
+    if (N) { await N.share({title, text:text + '\n' + url}); return; }
+    if (navigator.share) { await navigator.share({title, text, url}); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text + ' ' + url); toast('Link kopiert – einfügen und senden.'); }
+  catch (e) { toast(url); }
+}
+/* Geteilter Link …#t=<id>: Tour anzeigen und Details öffnen */
+function openFromHash() {
+  const m = /^#t=([\w-]+)/.exec(location.hash); if (!m || !RES.length) return;
+  const id = decodeURIComponent(m[1]); if (!T.some(t => t.id === id)) return;
+  history.replaceState(history.state, '', location.pathname + location.search);
+  if (S.q) { S.q = ''; $('#q').value = ''; }
+  S.favOnly = false; S.sel = null;
+  select(id, true);
+  const c = document.getElementById('c_' + id); if (!c) return;
+  const det = c.querySelector('details.more'); if (det) det.open = true;
+  setTimeout(() => c.scrollIntoView({block:'start'}), 50);
+}
+addEventListener('hashchange', openFromHash);
 
 function status() {
   const s = C.slf, bEnd = new Date(s.valid.endTime), now = new Date();
@@ -1121,11 +1255,15 @@ $('#list').addEventListener('click', e => {
   if (f) { const id = f.dataset.fav, i = S.fav.indexOf(id); if (i >= 0) S.fav.splice(i, 1); else S.fav.push(id); save(); update(); return; }
   const d3 = e.target.closest('[data-3d]');
   if (d3) { open3D(d3.dataset['3d']); return; }
+  const gx = e.target.closest('[data-gpx]');
+  if (gx) { saveGpx(T.find(x => x.id === gx.dataset.gpx)); return; }
+  const sh = e.target.closest('[data-share]');
+  if (sh) { shareTour(T.find(x => x.id === sh.dataset.share)); return; }
   const b = e.target.closest('[data-pick]'); if (!b) return;
   select(b.dataset.pick, false);
 });
 function select(id, scroll) {
-  if (!document.getElementById('c_' + id)) { S.more = true; S.favOnly = false; S.all = S.all || RES.find(r => r.t.id === id)?.hidden; update(); }
+  if (!document.getElementById('c_' + id)) { S.more = true; S.favOnly = false; if (S.q) { S.q = ''; $('#q').value = ''; } S.all = S.all || RES.find(r => r.t.id === id)?.hidden; update(); }
   S.sel = S.sel === id && !scroll ? null : id;
   document.querySelectorAll('.card').forEach(c => c.classList.toggle('sel', c.dataset.id === S.sel));
   drawn && drawn();
