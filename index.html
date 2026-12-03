@@ -1117,6 +1117,7 @@ function pointsOf(r) {
   if (r.far) add('warn', `Anfahrt länger als dein Limit (${fmtMin(r.tr)})`);
   if (t.lift) add('warn', `Mit Bahn (${t.lift}, ca. ${fmtMin(t.liftMin)}): Betriebszeiten prüfen`);
   if (t.liftOpt) add('info', `Abkürzung mit Bahn: ${t.liftOpt}`);
+  if (t.noLift) add('info', t.noLift);
   if (t.endKm) add('warn', `Abfahrt endet ${kmTxt(t.endKm)} km vom Start: Rückweg planen`);
   const wd = wildPoint(t); if (wd) add(wd[0], wd[1]);
   if (t.same) add('info', 'Auf- und Abfahrt auf derselben Route');
@@ -1525,7 +1526,7 @@ function listHTML() {
 
 /* ---------- Suche ---------- */
 const HAY = new Map();
-const hayOf = t => { let h = HAY.get(t.id); if (!h) { h = norm([t.name, t.route, t.sacRoute, t.regionName, t.park, t.lift, t.liftOpt, t.ov && t.ov[0]].filter(Boolean).join(' | ')); HAY.set(t.id, h); } return h; };
+const hayOf = t => { let h = HAY.get(t.id); if (!h) { h = norm([t.name, t.route, t.sacRoute, t.regionName, t.park, t.lift, t.liftOpt, t.noLift, t.ov && t.ov[0]].filter(Boolean).join(' | ')); HAY.set(t.id, h); } return h; };
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function searchRes(q) {
   const toks = norm(q).split(/[\s,;/]+/).filter(Boolean);
