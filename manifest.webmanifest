@@ -1,0 +1,32 @@
+{
+  "name": "Skitouren-Planer",
+  "short_name": "Skitouren",
+  "lang": "de-CH",
+  "description": "Skitouren-Vorschläge für die ganze Schweiz nach Lawinenlage, Schnee, Bergwetter, Schwierigkeit und Anfahrt, mit Höhenprofil, Hangneigung und 3D-Gelände",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b3a7e",
+  "theme_color": "#0b3a7e",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

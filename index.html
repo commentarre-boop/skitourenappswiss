@@ -1,0 +1,1586 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b3a7e">
+<meta name="description" content="Skitouren-Vorschläge für die ganze Schweiz nach Lawinenlage, Schnee, Bergwetter mit Wind, Schwierigkeit und Anfahrt – mit Höhenprofil, Hangneigung und 3D-Gelände.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Skitouren">
+<style>
+html,body{margin:0}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{margin-top:0!important;padding-top:calc(env(safe-area-inset-top,0px) + 22px)!important}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#0b3a7e;z-index:60;pointer-events:none}
+.foot{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 32px)}
+</style>
+<script>window.__SKI_LIVE__ = true;</script>
+</head>
+<body>
+<title>Skitouren-Planer</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0c1118);--ink:light-dark(#0d1522,#e9eef5);--mut:light-dark(#566173,#9eaabb);
+--line:light-dark(#dde3ea,#243042);--panel:light-dark(#f2f5f9,#141b25);--panel2:light-dark(#e8eef5,#1a2330);
+--brand:light-dark(#0b3a7e,#0f2c57);--brandInk:#ffffff;--acc:light-dark(#0b3a7e,#8db8ff);
+--good:light-dark(#0f7b53,#3cc48d);--mid:light-dark(#b45f00,#f2a54d);--bad:light-dark(#c2261e,#ff6d60);
+--lake:light-dark(#b9d6f2,#1d3b5e);--mapbg:light-dark(#f4f6f8,#121923);--rstroke:light-dark(#ffffff,#0c1118);
+--d1:#ccff66;--d2:#ffff00;--d3:#ff9900;--d4:#ff0000;--d5:#a30000}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3,.num{font-family:Archivo,Inter,sans-serif;font-stretch:80%;letter-spacing:-.01em}
+a{color:var(--acc)}
+button{font:inherit;color:inherit}
+.top{background:var(--brand);color:var(--brandInk);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:18px}
+.top-in{display:flex;flex-wrap:wrap;gap:10px 32px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(32px,4.4vw,46px);line-height:1.02;margin:0;font-weight:800}
+.top p{margin:6px 0 0;max-width:56ch;color:#d7e3f7;font-size:15px}
+.status{font-size:13px;line-height:1.45;color:#d7e3f7;display:grid;gap:2px}
+.status b{color:#fff;font-weight:600}
+.status .warn{color:#ffd166;font-weight:600}
+.status .live{color:#b8f5d0;font-weight:600}
+.refresh{justify-self:start;margin-top:4px;border:1px solid rgb(255 255 255/.5);background:transparent;color:#fff;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:36px}
+.refresh[disabled]{opacity:.6}
+.gpsbtn{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 12px;min-height:44px;cursor:pointer;font-size:15px;white-space:nowrap;color:var(--acc);font-weight:600}
+.locrow{display:flex;gap:8px;align-items:stretch}
+.ctlband{background:var(--panel);border-bottom:1px solid var(--line);padding-block:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end}
+.g{display:grid;gap:5px}
+.lbl,.g>label{font-size:13px;font-weight:600;color:var(--mut)}
+.g>label b{color:var(--ink)}
+.ac{position:relative;width:min(300px,100%)}
+.gloc{flex:1 1 220px;max-width:260px}
+.ctlsum{display:none}
+input[type=text]{width:100%;font:16px Inter,sans-serif;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+input[type=text]:focus{outline:2px solid var(--acc);outline-offset:1px}
+.acl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;list-style:none;margin:0;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0/.12);max-height:300px;overflow:auto}
+.acl li{padding:8px 10px;border-radius:7px;cursor:pointer;font-size:15px}
+.acl li[aria-selected=true],.acl li:hover{background:var(--panel2)}
+.acl small{color:var(--mut);margin-right:6px;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:8px 12px;border-radius:7px;cursor:pointer;min-height:38px;font-size:15px;font-weight:500;white-space:nowrap}
+.seg button:hover{background:var(--panel2)}
+.seg button[aria-pressed=true]{background:var(--brand);color:#fff}
+:root[data-theme=dark] .seg button[aria-pressed=true]{background:#2f6fd6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .seg button[aria-pressed=true]{background:#2f6fd6}}
+.seg button small{opacity:.75;margin-left:4px;font-size:12px}
+/* Regler: einheitlich, gefüllte Spur bis zum Knopf (--p) */
+input[type=range]{-webkit-appearance:none;appearance:none;width:160px;height:28px;margin:0;background:transparent;--p:50%;cursor:pointer}
+input[type=range]:focus{outline:none}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--acc) var(--p),var(--line) var(--p))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--acc)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--acc);border:2px solid var(--bg);box-shadow:0 1px 3px rgb(0 0 0/.35)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--acc);border:2px solid var(--bg);box-shadow:0 1px 3px rgb(0 0 0/.35)}
+input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--acc);outline-offset:2px}
+input[type=range]:focus-visible::-moz-range-thumb{outline:3px solid var(--acc);outline-offset:2px}
+/* Doppelregler von–bis: zwei Regler auf einer Spur */
+.dual{position:relative;width:200px;height:28px;--a:0;--b:1}
+.dual::before{content:"";position:absolute;left:0;right:0;top:11px;height:6px;border-radius:3px;background:var(--line)}
+.dual .fill{position:absolute;top:11px;height:6px;border-radius:3px;background:var(--acc);left:calc(11px + (100% - 22px) * var(--a));width:calc((100% - 22px) * (var(--b) - var(--a)))}
+.dual input[type=range]{position:absolute;inset:0;width:100%;pointer-events:none;cursor:default}
+.dual input[type=range]::-webkit-slider-runnable-track{height:28px;background:transparent}
+.dual input[type=range]::-moz-range-track{background:transparent}
+.dual input[type=range]::-moz-range-progress{background:transparent}
+.dual input[type=range]::-webkit-slider-thumb{pointer-events:auto;margin-top:3px;cursor:pointer}
+.dual input[type=range]::-moz-range-thumb{pointer-events:auto;cursor:pointer}
+.weights{margin-top:10px}
+.weights summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--acc);padding:4px 0}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 24px;padding:10px 0 4px}
+.wgrid .g input{width:100%}
+.linkbtn{border:0;background:none;color:var(--acc);text-decoration:underline;cursor:pointer;padding:6px 0;font-size:14px}
+.main{padding-block:22px 40px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:'best' 'map' 'list';gap:22px}
+.bestcol{grid-area:best}.mapcol{grid-area:map}.listcol{grid-area:list}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-areas:'map best' 'map list';align-items:start;row-gap:0}.mapcol{position:sticky;top:12px;grid-row:1/span 2}}
+.mapbox{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--mapbg)}
+.fig{position:relative;height:clamp(300px,52vh,560px)}
+@media(max-width:600px){.fig{height:340px}}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fig svg text{paint-order:stroke;stroke:var(--mapbg);stroke-width:3.5px;stroke-linejoin:round}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mut);background:var(--bg)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid rgb(0 0 0/.12)}
+.legend .pin{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--good);color:#fff;font-size:11px;font-weight:700;vertical-align:-4px;margin-right:4px}
+.maphead{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:12px 14px 0;flex-wrap:wrap}
+.maphead h2{margin:0;font-size:20px}
+.maphead span{font-size:13px;color:var(--mut)}
+.best{background:var(--brand);color:#fff;border-radius:14px;padding:18px 18px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px}
+.best .k{font-size:13px;color:#cfe0fa;font-weight:600}
+.best h2{margin:2px 0 0;font-size:clamp(28px,3.4vw,38px);line-height:1.05;font-weight:800}
+.best p{margin:6px 0 0;color:#e4edfb;font-size:15px;grid-column:1/-1}
+.best .score{align-self:start}
+.listhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:2px 0 8px;flex-wrap:wrap}
+@media(min-width:900px){.listhead{margin-top:24px}}
+.listhead h2{margin:0;font-size:24px}
+.listhead span{color:var(--mut);font-size:14px}
+ol.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 14px 10px;background:var(--bg);display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 12px;scroll-margin-top:12px}
+.card.sel{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
+.rank{font-family:Archivo,sans-serif;font-stretch:80%;font-size:26px;font-weight:800;line-height:1;color:var(--mut);padding-top:2px}
+.ttl{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.ttl h3{margin:0;font-size:22px;line-height:1.1;font-weight:750}
+.ttl button{all:unset;cursor:pointer}
+.ttl button:focus-visible{outline:2px solid var(--acc)}
+.ttl span{font-size:13px;color:var(--mut)}
+.route{font-size:14px;color:var(--ink);margin-top:1px}
+.facts{font-size:14px;color:var(--mut);margin-top:3px;display:flex;flex-wrap:wrap;gap:2px 12px}
+.facts b{color:var(--ink);font-weight:600;white-space:nowrap}
+.score{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;border:4px solid currentColor;font-family:Archivo,sans-serif;font-stretch:80%;font-weight:800;font-size:22px;line-height:1}
+.score.good{color:var(--good)}.score.mid{color:var(--mid)}.score.bad{color:var(--bad)}
+.best .score{background:#fff;border-color:#fff}
+.best .score.good{color:#0f7b53}.best .score.mid{color:#b45f00}.best .score.bad{color:#c2261e}
+.chips{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:1.25;padding:5px 9px;border-radius:14px;background:var(--panel);border:1px solid var(--line);max-width:100%}
+.chip.dg{border:0;color:#111;font-weight:600}
+.chip.warn{background:color-mix(in srgb,var(--mid) 14%,var(--bg));border-color:color-mix(in srgb,var(--mid) 45%,var(--bg))}
+.chip.alert{background:color-mix(in srgb,var(--bad) 13%,var(--bg));border-color:color-mix(in srgb,var(--bad) 45%,var(--bg))}
+.arrow{display:inline-block;font-size:12px;line-height:1}
+.why{grid-column:2/-1;font-size:14px;margin:8px 0 2px;color:var(--ink)}
+.why .v{font-weight:600}
+.v.good{color:var(--good)}.v.mid{color:var(--mid)}.v.bad{color:var(--bad)}
+details.more{grid-column:1/-1;margin-top:4px;border-top:1px solid var(--line)}
+details.more>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--acc);padding:8px 0 4px;list-style-position:inside}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 22px;padding:6px 0 10px;font-size:14px}
+.dgrid h4{margin:0 0 4px;font-size:14px}
+.dgrid p{margin:0 0 6px}
+.dgrid ul{margin:0;padding-left:18px}
+.dgrid dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0}
+.dgrid dt{color:var(--mut)}
+.dgrid dd{margin:0}
+.hours{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;align-items:end;height:92px;margin-top:6px}
+.hcol{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+.hbar{width:70%;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px}
+.hgust{position:absolute;left:12%;right:12%;height:2px;background:var(--bad)}
+.hl{font-size:11px;color:var(--mut);margin-top:3px;font-variant-numeric:tabular-nums}
+.hv{position:absolute;top:0;font-size:11px;font-variant-numeric:tabular-nums}
+.hkey{font-size:12px;color:var(--mut);margin-top:4px}
+.hkey i{display:inline-block;width:10px;height:10px;background:var(--acc);margin:0 4px 0 0;vertical-align:-1px;border-radius:2px}
+.hkey i.g{height:2px;background:var(--bad);vertical-align:3px}
+.links{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.note{font-size:14px;color:var(--mut);margin:12px 0 0}
+.empty{padding:22px;border:1px dashed var(--line);border-radius:14px;color:var(--mut)}
+.wxband{background:var(--panel);border-top:1px solid var(--line);padding-block:32px}
+.wxband h2,.method h2{font-size:clamp(26px,3vw,34px);margin:0 0 4px;line-height:1.05}
+.wxband .lead{margin:0 0 18px;color:var(--mut);max-width:70ch}
+.wxgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px}
+@media(max-width:860px){.wxgrid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel h3{margin:0 0 6px;font-size:19px}
+.panel p{margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.method{padding-block:32px 48px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 28px;font-size:15px}
+.mgrid h3{font-size:18px;margin:0 0 4px}
+.mgrid p,.mgrid ul{margin:0 0 8px}
+.mgrid ul{padding-left:18px}
+.disc{margin-top:18px;padding:14px 16px;border-radius:12px;background:color-mix(in srgb,var(--mid) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--mid) 40%,var(--bg));font-size:15px}
+.foot{font-size:13px;color:var(--mut);padding-block:0 32px}
+.loading{padding:40px 0;color:var(--mut)}
+@media(max-width:600px){
+ .ctl{gap:12px}
+ .gloc{max-width:none;flex-basis:100%}.ac{width:100%}
+ .ctlsum{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;background:none;padding:2px 0;text-align:left;cursor:pointer;font-size:15px}
+ .ctlsum b{font-weight:600}
+ .ctlsum span:last-child{color:var(--acc);font-weight:600;white-space:nowrap}
+ .ctlband.fold .ctl,.ctlband.fold .weights{display:none}
+ .ctlband:not(.fold) .ctlsum{margin-bottom:10px}
+ input[type=range]{width:100%}
+ .dual{width:100%}
+ .g.gdrive{flex:1 1 100%}
+ .card{grid-template-columns:26px minmax(0,1fr) auto;padding:12px 12px 8px;gap:2px 8px}
+ .rank{font-size:22px}
+ .ttl h3{font-size:20px}
+ .score{width:46px;height:46px;font-size:19px;border-width:3px}
+ .chips{grid-column:1/-1}
+ .why{grid-column:1/-1}
+ table{font-size:13px}th,td{padding:6px 5px}
+}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .2s,box-shadow .2s}}
+/* Favoriten, Aktionen, Höhenprofil, 3D */
+.fav{all:unset;cursor:pointer;font-size:22px;line-height:1;color:var(--mut);padding:2px 4px;border-radius:6px;align-self:center}
+.fav[aria-pressed=true]{color:#e8a400}
+.fav:focus-visible{outline:2px solid var(--acc)}
+.acts{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.act{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);color:var(--acc);border-radius:10px;padding:6px 11px;min-height:36px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.act:hover{background:var(--panel2)}
+.act svg{width:16px;height:16px;flex:none}
+.listtools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.prof{margin-top:4px}
+.prof svg{width:100%;height:auto;display:block}
+.prof text{font-size:11px;fill:var(--mut);font-family:Inter,sans-serif}
+.slk{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut);margin-top:4px}
+.slk i{display:inline-block;width:14px;height:5px;border-radius:2px;margin-right:4px;vertical-align:2px}
+.hint{background:color-mix(in srgb,var(--acc) 10%,var(--bg));border:1px solid color-mix(in srgb,var(--acc) 35%,var(--bg));border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px}
+.hint b{color:var(--acc)}
+.ov3d{position:fixed;inset:0;z-index:100;background:#0c1118;display:flex;flex-direction:column}
+.ov3d[hidden]{display:none}
+.ov3dh{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));background:var(--brand);color:#fff}
+.ov3dh h2{margin:0;font-size:19px;line-height:1.15;flex:1;font-weight:750}
+.ov3dh small{display:block;font:13px Inter,sans-serif;color:#d7e3f7;font-weight:400}
+.ov3dx{border:1px solid rgb(255 255 255/.5);background:transparent;color:#fff;border-radius:10px;min-width:44px;min-height:44px;font-size:22px;cursor:pointer}
+#ov3dMap{flex:1;position:relative}
+.ov3dbar{position:absolute;left:10px;top:10px;z-index:2;display:flex;flex-direction:column;gap:6px;max-width:calc(100% - 70px)}
+.ov3dbar .seg{background:rgb(255 255 255/.92);border-color:transparent;color:#0d1522}
+.ov3dbar .seg button{min-height:34px;padding:6px 10px;font-size:14px;color:#0d1522}
+.ov3dbar .seg button[aria-pressed=true]{background:#0b3a7e;color:#fff}
+.ov3dleg{position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 28px);z-index:2;background:rgb(255 255 255/.92);color:#0d1522;border-radius:10px;padding:6px 10px;font-size:12px;display:flex;flex-wrap:wrap;gap:4px 10px;max-width:calc(100% - 20px)}
+.ov3dleg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
+.ov3dmsg{position:absolute;inset:0;display:grid;place-items:center;color:#cfd8e3;font-size:15px;padding:20px;text-align:center}
+.mk3d{background:#fff;color:#0d1522;border-radius:8px;padding:3px 7px;font:600 12px Inter,sans-serif;box-shadow:0 2px 8px rgb(0 0 0/.35);white-space:nowrap}
+.mk3d.top{background:#0b3a7e;color:#fff}
+.mk3d.st{background:#0f7b53;color:#fff}
+body.noscroll{overflow:hidden}
+</style>
+
+<header class="top band">
+  <div class="wrap top-in">
+    <div>
+      <h1>Skitouren-Planer</h1>
+      <p>Skitouren in der ganzen Schweiz, gerankt nach Lawinenlage, Schnee, Bergwetter mit Kammwind, Steilheit und Anfahrt.</p>
+    </div>
+    <div class="status" id="status" aria-live="polite">Daten werden geladen …</div>
+  </div>
+</header>
+
+<section class="ctlband band" id="ctlband" aria-label="Eingaben">
+  <div class="wrap">
+    <button class="ctlsum" id="ctlsum" type="button" aria-controls="ctl" aria-expanded="true"><span id="ctlsumT"></span><span id="ctlsumB">Ändern</span></button>
+    <div class="ctl" id="ctl">
+      <div class="g gloc">
+        <label for="loc">Standort</label>
+        <div class="locrow">
+          <div class="ac">
+            <input id="loc" type="text" autocomplete="off" spellcheck="false" placeholder="Ort oder PLZ" role="combobox" aria-expanded="false" aria-controls="acl" aria-autocomplete="list">
+            <ul id="acl" class="acl" role="listbox" hidden></ul>
+          </div>
+          <button class="gpsbtn" id="gps" type="button" hidden>GPS</button>
+        </div>
+      </div>
+      <div class="g"><span class="lbl" id="dayL">Tag</span><div class="seg" id="day" role="group" aria-labelledby="dayL"></div></div>
+      <div class="g"><span class="lbl" id="lvlL">Mein Niveau (SAC-Skala)</span><div class="seg" id="lvl" role="group" aria-labelledby="lvlL"></div></div>
+      <div class="g gdrive"><label for="drive">Max. Anfahrt mit dem Auto: <b id="driveV"></b></label><input id="drive" type="range" min="30" max="240" step="15"></div>
+      <div class="g gdrive"><span class="lbl" id="hL">Aufstieg: <b id="minHV"></b></span><div class="dual" id="dH" role="group" aria-labelledby="hL"><span class="fill"></span><input id="minH" type="range" min="0" max="6" step="0.5" aria-label="Aufstieg mindestens (Stunden)"><input id="maxH" type="range" min="0" max="6" step="0.5" aria-label="Aufstieg höchstens (Stunden)"></div></div>
+      <div class="g gdrive"><span class="lbl" id="hmL">Höhenmeter: <b id="minHmV"></b></span><div class="dual" id="dHm" role="group" aria-labelledby="hmL"><span class="fill"></span><input id="minHm" type="range" min="0" max="2000" step="100" aria-label="Höhenmeter mindestens"><input id="maxHm" type="range" min="0" max="2000" step="100" aria-label="Höhenmeter höchstens"></div></div>
+      <div class="g"><span class="lbl" id="modeL">Lawinen-Haltung</span><div class="seg" id="mode" role="group" aria-labelledby="modeL"></div></div>
+    </div>
+    <details class="weights" id="wdet">
+      <summary>Gewichtung anpassen</summary>
+      <div class="wgrid" id="wgrid"></div>
+      <button class="linkbtn" id="wreset" type="button">Standard wiederherstellen (Lawine 35, Schnee 25, Wetter 20, Schwierigkeit 10, Anfahrt 10)</button>
+    </details>
+  </div>
+</section>
+
+<main class="main band">
+  <div class="wrap grid">
+    <div class="mapcol">
+      <div class="mapbox">
+        <div class="maphead"><h2 id="mapTitle">Lawinengefahr und Tourenrang</h2><span id="mapSub"></span></div>
+        <div class="fig" id="map" role="img" aria-label="Karte der SLF-Warnregionen mit Touren"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+    </div>
+    <div class="bestcol" id="best"><div class="loading">Bulletin, Wetter und Fahrzeiten werden geladen …</div></div>
+    <div class="listcol">
+      <div class="listhead"><h2>Rangliste</h2><span id="listSub"></span></div>
+      <div class="listtools"><div class="seg" id="favSeg" role="group" aria-label="Anzeige"></div></div>
+      <ol class="list" id="list"></ol>
+      <p class="note" id="hiddenNote"></p>
+    </div>
+  </div>
+</main>
+
+<section class="wxband band" aria-labelledby="wxH">
+  <div class="wrap">
+    <h2 id="wxH">Bergwetter</h2>
+    <p class="lead" id="wxLead">Wind in der freien Atmosphäre, Nullgradgrenze und Neuschnee.</p>
+    <div class="wxgrid">
+      <div class="panel" id="davPanel"></div>
+      <div class="panel" id="slfPanel"></div>
+    </div>
+  </div>
+</section>
+
+<section class="method band" aria-labelledby="mH">
+  <div class="wrap">
+    <h2 id="mH">So wird bewertet</h2>
+    <div class="mgrid">
+      <div>
+        <h3>Lawinen (höchste Gewichtung)</h3>
+        <p>Gefahrenstufe des SLF für die Warnregion des Gipfels, inklusive Unterstufe (2−, 2, 2+). Erreicht die Tour die Kernzone (Höhe und Exposition), gilt die volle Stufe, sonst eine Unterstufe tiefer.</p>
+        <p>Danach die Reduktionsmethode: bei Stufe 2 Hänge bis rund 40°, bei 3 bis 35°, bei 4 bis 30°. Liegt die steilste Stelle der Tour über diesem Limit, wird sie rot und rutscht ans Ende.</p>
+        <p>Steilste Stelle: aus dem SAC-Grad (WS ab 30°, ZS ab 35°, S ab 40°), verschärft durch die swisstopo-Hangneigungskarte entlang der SAC-Linie. Zeigt die Karte auf mindestens 60 m eine steilere Klasse, steigt der Wert um bis zu 5°.</p>
+      </div>
+      <div>
+        <h3>Wetter und Wind</h3>
+        <p>Lokalprognose von MeteoSchweiz für den nächsten Gipfel- oder Hüttenpunkt, Zeitfenster 8 bis 15 Uhr: Sonnenstunden, Niederschlag, mittlerer Wind und Böen, Nullgradgrenze.</p>
+        <ul><li>unter 20 km/h schwach</li><li>20–39 km/h mässig</li><li>40–59 km/h stark, Triebschnee</li><li>60–74 km/h stürmisch</li><li>ab 75 km/h Sturm</li></ul>
+      </div>
+      <div>
+        <h3>Touren und Schnee</h3>
+        <p>Alle Touren stammen aus der SAC-Skitourenkarte (swisstopo), ganze Schweiz: Route, Startpunkt, SAC-Grad, Höhenmeter und Aufstiegszeit. Aufgenommen sind nur Aufstiege mit Start an einer im Winter offenen Strasse oder an einer Bergbahn (keine Hüttenstarts, keine Passstrassen mit Wintersperre). Exposition und Höhenprofil sind aus dem Routenverlauf und dem Höhenmodell berechnet, die Steilstellen aus der Hangneigungskarte.</p>
+        <p>Schnee: Die App wertet die Schneekarte des SLF (Modell OSHD, wie in White Risk) entlang der ganzen SAC-Route aus: tiefster und höchster Wert, Mittel und Bedeckung, dazu Neuschnee 24/48/72 h. „Gut“ erst ab Ø 40 cm, 80 % Bedeckung und überall mindestens 10 cm; darunter „knapp“ (max. 60 Punkte), unter Ø 15 cm oder 40 % Bedeckung „zu wenig“ (max. 35). Messstationen dienen zum Vergleich und als Rückfallebene. ExoLabs-Daten (SAC-Tourenportal) sind verlinkt.</p>
+        <p>Wind: massgebend ist der Kammwind auf Gipfelhöhe, der stärkste Wert aus dem Prognosepunkt, dem nächsten MeteoSchweiz-Gipfelpunkt und (in der App) dem Wind der freien Atmosphäre.</p>
+      </div>
+      <div>
+        <h3>Schwierigkeit und Anfahrt</h3>
+        <p>Touren über deinem Niveau werden ausgeblendet, eine Unterstufe darüber (z. B. WS+ bei WS) bleibt mit Abzug drin. Die Anfahrt ist Autofahrzeit bis zum Parkplatz bzw. zur Talstation (OSRM, Strassennetz OpenStreetMap) und zählt am wenigsten. Wintergesperrte Pässe (Grimsel, Furka, Susten, Nufenen, Klausen, Oberalp, Albula …) werden umfahren, Autoverlad Lötschberg, Furka, Oberalp und Vereina ist eingerechnet. In der App und Web-App wird ab deinem Ort oder GPS-Standort genau gerechnet.</p>
+      </div>
+      <div>
+        <h3>Quellen</h3>
+        <ul>
+          <li><a href="https://www.slf.ch/de/">SLF Lawinenbulletin</a> (offene Schnittstelle)</li>
+          <li><a href="https://www.meteoschweiz.admin.ch/#tab=forecast-map">MeteoSchweiz</a> Lokalprognosen (Open Data)</li>
+          <li><a href="https://www.alpenverein.de/bergwetter">DAV Bergwetter</a>, erstellt von GeoSphere Austria</li>
+          <li><a href="https://www.srf.ch/meteo">SRF Meteo</a> und <a href="https://www.skitourenguru.ch/">Skitourenguru</a> zum Gegenprüfen (keine offene Schnittstelle; jede Tour hat einen Direktlink auf ihre Position in Skitourenguru)</li>
+          <li>Touren: SAC-Skitourenkarte (swisstopo); Schnee: SLF-Schneekarten (White Risk), SLF-Messnetz und MeteoSchweiz</li>
+          <li>Wildruhezonen (BAFU/Kantone) und eidg. Wildschutzgebiete via geo.admin: Hinweis, wenn eine Route hindurchführt</li>
+          <li>Geodaten swisstopo (Landeskarte, SWISSIMAGE, Hangneigung ab 30°, Höhenprofil), 3D-Gelände Mapzen/AWS Terrain Tiles, Karten-Engine MapLibre, Fahrzeiten OSRM/OpenStreetMap</li>
+        </ul>
+      </div>
+    </div>
+    <div class="disc"><b>Wichtig:</b> Die App ersetzt keine eigene Beurteilung. Exposition und Schneehöhen sind berechnete Näherungen. Prüfe jede Tour mit der SAC-Beschreibung, <a href="https://www.skitourenguru.ch/">Skitourenguru</a> und der Karte, und vor Ort. Lawinenausrüstung (LVS, Schaufel, Sonde) und Ausbildung sind Voraussetzung, und Bahnen haben im Frühwinter nicht immer Betrieb.</div>
+  </div>
+</section>
+<footer class="foot band"><div class="wrap" id="foot"></div></footer>
+
+<div class="ov3d" id="ov3d" hidden role="dialog" aria-modal="true" aria-labelledby="ov3dT">
+  <div class="ov3dh"><h2 id="ov3dT"></h2><button class="ov3dx" id="ov3dX" type="button" aria-label="3D-Ansicht schliessen">×</button></div>
+  <div id="ov3dMap"></div>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'skitourenplaner.v1';
+const DEF_W = {a:35, w:20, s:25, d:10, t:10};
+const W_VER = 3;   // bei geänderter Standard-Gewichtung erhöhen: alte gespeicherte Gewichte verfallen
+/* Alle Eingaben bleiben gespeichert (Browser bzw. App): Standort inkl. GPS, Tag, Niveau, Filter, Gewichtung, Favoriten, 3D-Karte */
+const H_MAX = 6, HM_MAX = 2000;   // Reglerende = „egal“
+const S = {loc:null, day:0, dayIso:null, lvl:2, drive:120, minH:0, maxH:H_MAX, minHm:0, maxHm:HM_MAX, mode:0, w:{...DEF_W}, all:false, sel:null, more:false,
+  fav:[], favOnly:false, gps:null, base3d:'winter', lay3d:{slope:true, ski:true, wild:true}};
+try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(S, s, {w:{...DEF_W, ...(s.wv === W_VER ? (s.w || {}) : {})}, sel:null, all:false, more:false}); } catch(e) {}
+if (!Array.isArray(S.fav)) S.fav = [];
+for (const [k, lo, hi, d] of [['minH', 0, H_MAX, 0], ['maxH', 0, H_MAX, H_MAX], ['minHm', 0, HM_MAX, 0], ['maxHm', 0, HM_MAX, HM_MAX]]) if (!(S[k] >= lo && S[k] <= hi)) S[k] = d;
+if (S.minH > S.maxH) S.maxH = H_MAX; if (S.minHm > S.maxHm) S.maxHm = HM_MAX;
+if (!S.lay3d || typeof S.lay3d !== 'object') S.lay3d = {slope:true, ski:true, wild:true};
+if (S.lay3d.wild === undefined) S.lay3d.wild = true;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({loc:S.loc, dayIso:DAYS[S.day] || S.dayIso, lvl:S.lvl, drive:S.drive, minH:S.minH, maxH:S.maxH, minHm:S.minHm, maxHm:S.maxHm,
+  mode:S.mode, w:S.w, wv:W_VER, fav:S.fav, favOnly:S.favOnly, gps:S.gps, base3d:S.base3d, lay3d:S.lay3d})); } catch(e) {} };
+
+let T = [], P = null, MAP = null, C = null, DAYS = [], RES = [], LINES = null, linesP = null, WILD = {z:{}, j:{}};
+const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+const LIVE_OK = NATIVE || window.__SKI_LIVE__ === true;   // Android-App oder PWA: Live-Daten laden
+const LIVE_KEY = 'skitourenplaner.live.v2';
+const wxKey = t => C.wx.byTour ? t.id : t.wx.id;
+let LIVE = {state:'', at:null};
+
+const DNAME = {1:'gering', 2:'mässig', 3:'erheblich', 4:'gross', 5:'sehr gross'};
+const DCOL = {1:'var(--d1)', 2:'var(--d2)', 3:'var(--d3)', 4:'var(--d4)', 5:'var(--d5)'};
+const PROB = {new_snow:'Neuschnee', wind_slab:'Triebschnee', persistent_weak_layers:'Altschnee', wet_snow:'Nassschnee', gliding_snow:'Gleitschnee', no_distinct_avalanche_problem:'Kein ausgeprägtes Lawinenproblem', favourable_situation:'Günstige Situation'};
+const ASP = {N:'N', NE:'NO', E:'O', SE:'SO', S:'S', SW:'SW', W:'W', NW:'NW'};
+const GRADE = {'L':1, 'L+':1.3, 'WS-':1.7, 'WS':2, 'WS+':2.3, 'ZS-':2.7, 'ZS':3, 'ZS+':3.3, 'S-':3.7, 'S':4, 'S+':4.3, 'SS-':4.7, 'SS':5, 'SS+':5.3};
+const LVLS = [['L',1],['WS',2],['ZS',3],['S',4]];
+const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+const zd = d => new Intl.DateTimeFormat('en-CA', {timeZone:'Europe/Zurich', year:'numeric', month:'2-digit', day:'2-digit'}).format(d);
+const zt = d => new Intl.DateTimeFormat('de-CH', {timeZone:'Europe/Zurich', hour:'2-digit', minute:'2-digit'}).format(d);
+const dlab = iso => { const d = new Date(iso + 'T12:00:00'); return `${WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.`; };
+const fmtMin = m => m == null ? '–' : (m < 60 ? `${Math.round(m)} min` : `${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,'0')}`);
+const compass = deg => deg == null ? '' : ['N','NO','O','SO','S','SW','W','NW'][Math.round(deg/45) % 8];
+const lvTxt = L => { const v = Math.round(L), s = L - v; return v + (s < -0.1 ? '−' : s > 0.1 ? '+' : ''); };
+const subTxt = (v, s) => v + (s < 0 ? '−' : s > 0 ? '+' : '');
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+function lv95(lat, lon) {
+  const p = (lat*3600 - 169028.66)/10000, l = (lon*3600 - 26782.5)/10000;
+  return [Math.round(2600072.37 + 211455.93*l - 10938.51*l*p - 0.36*l*p*p - 44.54*l**3),
+          Math.round(1200147.07 + 308807.95*p + 3745.25*l*l + 76.63*p*p - 194.56*l*l*p + 119.79*p**3)];
+}
+
+/* ---------- loading ---------- */
+const getJSON = f => fetch(f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
+const loadLines = () => LINES ? Promise.resolve(LINES) : (linesP ||= getJSON('lines.json').then(j => { LINES = j; fillProfiles(); return j; }).catch(e => { linesP = null; throw e; }));
+Promise.all(['tours.json','places.json','map.json','conditions.json'].map(getJSON).concat(getJSON('wild.json').catch(() => null))).then(([t, p, m, c, w]) => {
+  T = t; P = p; MAP = m; C = c; if (w && w.z) WILD = w;
+  P.byName = new Map(P.origins.map(o => [o.n, o]));
+  if (LIVE_OK) {
+    try { const cached = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null'); if (cached && cached.generated > C.generated && cached.snowmap && cached.snowmap.v === 2) { C = cached; LIVE.at = new Date(cached.generated); LIVE.state = 'cache'; } } catch(e) {}
+  }
+  if (S.loc === GPS_NAME && S.gps) addGpsOrigin(S.gps, null);
+  if (S.loc && !P.byName.has(S.loc)) S.loc = null;
+  S.fav = S.fav.filter(id => T.some(x => x.id === id));
+  setupDays(); setupControls(); setupFold(); paintRanges(); update();
+  loadLines().catch(() => {});
+  if (LIVE_OK) { setupNative(); refreshLive(); if (S.loc) liveTravelFor(P.byName.get(S.loc)); }
+}).catch(err => {
+  $('#best').innerHTML = `<div class="empty">Die Daten konnten nicht geladen werden (${esc(err.message)}). Bitte Seite neu laden.</div>`;
+  $('#status').textContent = 'Keine Daten';
+});
+
+function setupDays() {
+  const any = C.wx.points[wxKey(T[0])] || {};
+  const avail = Object.keys(any).sort();
+  const today = zd(new Date());
+  const from = avail.find(d => d >= today) || avail[avail.length - 1];
+  const i = avail.indexOf(from);
+  DAYS = avail.slice(i, i + 3);
+  // gespeicherter Tag, solange er noch kommt; sonst abends (ab 15 Uhr) morgen, tagsüber heute
+  const k = S.dayIso ? DAYS.indexOf(S.dayIso) : -1;
+  if (k >= 0) { S.day = k; return; }
+  S.day = 0;
+  const h = +new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Zurich', hour:'2-digit', hourCycle:'h23'}).format(new Date());
+  if (DAYS[0] === today && h >= 15 && DAYS.length > 1) S.day = 1;
+}
+
+/* ---------- controls ---------- */
+function seg(el, items, cur, onPick) {
+  el.innerHTML = items.map(([lab, val, sub]) => `<button type="button" data-v="${esc(val)}" aria-pressed="${String(val) === String(cur)}">${esc(lab)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; onPick(b.dataset.v); };
+}
+let drawSegs = () => {};
+function setupControls() {
+  const today = zd(new Date());
+  const rel = iso => { const d = (new Date(iso+'T12:00:00') - new Date(today+'T12:00:00'))/864e5; return d === 0 ? 'Heute' : d === 1 ? 'Morgen' : WD[new Date(iso+'T12:00:00').getDay()]; };
+  drawSegs = () => {
+    seg($('#day'), DAYS.map((d, i) => [rel(d), i, dlab(d).split(' ')[1]]), S.day, v => { S.day = +v; S.dayIso = DAYS[S.day]; drawSegs(); save(); update(); });
+    seg($('#lvl'), LVLS.map(([l, v]) => [l, v]), S.lvl, v => { S.lvl = +v; drawSegs(); save(); update(); });
+    seg($('#mode'), [['Standard', 0], ['Vorsichtig', 1]], S.mode, v => { S.mode = +v; drawSegs(); save(); update(); });
+  };
+  drawSegs();
+  const dr = $('#drive'); dr.value = S.drive;
+  const dv = () => $('#driveV').textContent = fmtMin(+dr.value).replace(' 00', '');
+  dv(); dr.oninput = () => { S.drive = +dr.value; dv(); save(); update(); };
+  // Aufstieg und Höhenmeter von–bis (Doppelregler)
+  const dual = (id, kLo, kHi, max, fmt) => {
+    const box = $('#' + id), [lo, hi] = box.querySelectorAll('input');
+    const paint = () => {
+      box.style.setProperty('--a', S[kLo] / max); box.style.setProperty('--b', S[kHi] / max);
+      lo.style.zIndex = S[kLo] > max / 2 ? 3 : 1; hi.style.zIndex = 2;   // beide am Ende: unterer Regler oben, damit er greifbar bleibt
+      lo.setAttribute('aria-valuetext', S[kLo] ? fmt(S[kLo]) : 'egal'); hi.setAttribute('aria-valuetext', S[kHi] < max ? fmt(S[kHi]) : 'egal');
+    };
+    lo.value = S[kLo]; hi.value = S[kHi]; paint();
+    lo.oninput = () => { S[kLo] = Math.min(+lo.value, S[kHi]); lo.value = S[kLo]; paint(); mv(); save(); update(); };
+    hi.oninput = () => { S[kHi] = Math.max(+hi.value, S[kLo]); hi.value = S[kHi]; paint(); mv(); save(); update(); };
+  };
+  const mv = () => { $('#minHV').textContent = rangeTxt(S.minH, S.maxH, H_MAX, fmtH); $('#minHmV').textContent = rangeTxt(S.minHm, S.maxHm, HM_MAX, fmtHm); };
+  mv();
+  dual('dH', 'minH', 'maxH', H_MAX, fmtH);
+  dual('dHm', 'minHm', 'maxHm', HM_MAX, fmtHm);
+  // weights
+  const W = [['a','Lawinen'],['w','Wetter und Wind'],['s','Schnee'],['d','Schwierigkeit'],['t','Anfahrt']];
+  $('#wgrid').innerHTML = W.map(([k, l]) => `<div class="g"><label for="w_${k}">${l}: <b id="wv_${k}">${S.w[k]}</b></label><input id="w_${k}" type="range" min="0" max="60" step="5" value="${S.w[k]}"></div>`).join('');
+  W.forEach(([k]) => { $('#w_' + k).oninput = e => { S.w[k] = +e.target.value; $('#wv_' + k).textContent = S.w[k]; save(); update(); }; });
+  $('#wreset').onclick = () => { S.w = {...DEF_W}; W.forEach(([k]) => { $('#w_' + k).value = S.w[k]; $('#wv_' + k).textContent = S.w[k]; }); paintRanges(); save(); update(); };
+  // location autocomplete
+  const inp = $('#loc'), list = $('#acl');
+  inp.value = locLabel();
+  let opts = [], act = -1;
+  const close = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); act = -1; };
+  const pick = o => { S.loc = o.n; inp.value = o.n; close(); save(); update(); liveTravelFor(o); };
+  const render = () => {
+    list.innerHTML = opts.map((o, i) => `<li role="option" id="ac${i}" aria-selected="${i === act}" data-i="${i}"><small>${esc(o.z)}</small>${esc(o.n)}</li>`).join('');
+    list.hidden = !opts.length; inp.setAttribute('aria-expanded', String(!!opts.length));
+  };
+  inp.oninput = () => {
+    const q = norm(inp.value.trim());
+    if (!q) { opts = []; render(); return; }
+    const a = [], b = [];
+    for (const o of P.origins) {
+      const n = norm(o.n);
+      if (n === q || o.z === q) a.push([0, o]);
+      else if (n.startsWith(q) || o.z.startsWith(q)) a.push([1 + (/^[a-zäöü]+$/.test(n) ? 0 : 1), o]);
+      else if (n.includes(q)) b.push(o);
+    }
+    a.sort((x, y) => x[0] - y[0] || x[1].n.length - y[1].n.length || x[1].n.localeCompare(y[1].n, 'de'));
+    opts = a.map(x => x[1]).concat(b).slice(0, 8); act = opts.length ? 0 : -1; render();
+  };
+  inp.onkeydown = e => {
+    if (list.hidden) return;
+    if (e.key === 'ArrowDown') { act = Math.min(opts.length - 1, act + 1); render(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { act = Math.max(0, act - 1); render(); e.preventDefault(); }
+    else if (e.key === 'Enter' && opts[act]) { pick(opts[act]); e.preventDefault(); }
+    else if (e.key === 'Escape') close();
+  };
+  inp.onfocus = () => inp.select();
+  inp.onblur = () => setTimeout(() => { close(); inp.value = locLabel(); }, 150);
+  list.onmousedown = e => { const li = e.target.closest('li'); if (li) pick(opts[+li.dataset.i]); };
+}
+
+function setupFold() {
+  const band = $('#ctlband'), btn = $('#ctlsum');
+  const phone = matchMedia('(max-width:600px)');
+  const set = f => { band.classList.toggle('fold', f); btn.setAttribute('aria-expanded', String(!f)); $('#ctlsumB').textContent = f ? 'Ändern' : 'Fertig'; };
+  set(phone.matches);
+  btn.onclick = () => set(!band.classList.contains('fold'));
+}
+const fmtH = v => `${String(v).replace('.', ',')} h`, fmtHm = v => `${v} Hm`;
+/* „egal“, „ab 2 h“, „bis 4 h“, „2–4 h“ */
+function rangeTxt(lo, hi, max, f) {
+  if (!lo && hi >= max) return 'egal';
+  if (hi >= max) return 'ab ' + f(lo);
+  if (!lo) return 'bis ' + f(hi);
+  return lo === hi ? f(lo) : `${f(lo).replace(/ \S+$/, '')}–${f(hi)}`;
+}
+function sumText() {
+  const lv = LVLS.find(x => x[1] === S.lvl);
+  $('#ctlsumT').innerHTML = `<b>${esc(S.loc ? locLabel() : 'Standort wählen')}</b> · ${esc(dlab(DAYS[S.day]))} · ${lv ? lv[0] : ''} · max ${fmtMin(S.drive).replace(' 00', '')}${S.minH || S.maxH < H_MAX ? ` · ${rangeTxt(S.minH, S.maxH, H_MAX, fmtH)}` : ''}${S.minHm || S.maxHm < HM_MAX ? ` · ${rangeTxt(S.minHm, S.maxHm, HM_MAX, fmtHm)}` : ''}${S.mode ? ' · vorsichtig' : ''}`;
+}
+/* Aufstiegszeit in Stunden: SAC-Angabe ("05:00 h", "1:30-2 h"), sonst 400 Hm pro Stunde */
+function tourHours(t) {
+  const m = String(t.time || '').match(/(\d+):(\d{2})/);
+  if (m) return +m[1] + +m[2] / 60;
+  const n = String(t.time || '').match(/(\d+(?:[.,]\d+)?)\s*h/);
+  if (n) return parseFloat(n[1].replace(',', '.'));
+  return t.ascent / 400;
+}
+/* ---------- evaluation ---------- */
+const A64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+const GPS_NAME = 'Mein Standort';
+const curOrigin = () => S.loc ? P.byName.get(S.loc) || null : null;
+const locLabel = () => { const o = curOrigin(); return !o ? '' : o.n === GPS_NAME ? `Mein Standort${o.near ? ' (bei ' + o.near + ')' : ''}` : o.n; };
+/* Fahrzeit in Minuten: exakt live ab Ort/GPS (App, Web-App), sonst Matrix der Ortsgruppe (~5 km) */
+function travel(t) {
+  const o = curOrigin(); if (!o) return null;
+  if (o.tm) return o.tm[t.d] ?? null;
+  if (o.c == null) return null;
+  const ch = (P.m[o.c] || '')[t.d]; if (!ch || ch === '.') return null;
+  const v = A64.indexOf(ch); return v <= 40 ? v * 3 : 120 + (v - 40) * 8;
+}
+/* Steilste Stelle: SAC-Grad, verschärft durch die Hangneigungskarte (höchstens +5°) */
+const slopeOf = t => t.slopeMap == null ? t.slope : Math.round(Math.max(t.slope, Math.min(t.slopeMap + 2.5, t.slope + 5)));
+const merc = (la, lo) => [lo * 20037508.34 / 180, Math.log(Math.tan((90 + la) * Math.PI / 360)) * 6378137];
+const guruUrl = t => { const [x, y] = merc(t.summit[0], t.summit[1]); return `https://www.skitourenguru.ch/?x=${Math.round(x)}&y=${Math.round(y)}&z=14&epsg=3857`; };
+/* Polyline (Google, 5 Stellen) -> [[lat, lon], …] */
+function decodeLine(s) {
+  const pts = []; let i = 0, la = 0, lo = 0;
+  while (i < s.length) {
+    const v = [];
+    for (let k = 0; k < 2; k++) { let sh = 0, r = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); v.push(r & 1 ? ~(r >> 1) : r >> 1); }
+    la += v[0]; lo += v[1]; pts.push([la / 1e5, lo / 1e5]);
+  }
+  return pts;
+}
+const LNC = new Map();
+const lineOf = t => { if (LNC.has(t.id)) return LNC.get(t.id); const L = LINES && LINES[t.id]; const ln = L && L.p ? decodeLine(L.p) : null; if (ln) LNC.set(t.id, ln); return ln; };
+/* Schneehöhe: Messstationen im Umkreis (SLF IMIS, SLF-Beobachter, MeteoSchweiz).
+   Messfelder liegen flach und windgeschützt; an Hängen und Graten liegt deutlich weniger Schnee.
+   1) Messfeld-Profil HS = g·(z − z0)^1.5 an die Stationen angepasst (nahe Stationen zählen mehr), nie über den Messungen der Umgebung.
+   2) Hangschnee = 40 % davon, Spanne 25–60 %. */
+const kmD = (la1, lo1, la2, lo2) => Math.hypot((lo2 - lo1) * 76.2, (la2 - la1) * 111.2);
+const HANG = 0.4, HANG_LO = 0.25, HANG_HI = 0.6;
+const SNOWFIT = new Map();
+function snowFit(t) {
+  if (SNOWFIT.has(t.id)) return SNOWFIT.get(t.id);
+  const st = (C.snow && C.snow.st) || [];
+  let near = st.map(x => [x, kmD(t.summit[0], t.summit[1], x[1], x[2])]).filter(([, d]) => d <= 20);
+  if (near.length < 4) near = st.map(x => [x, kmD(t.summit[0], t.summit[1], x[1], x[2])]).filter(([, d]) => d <= 35);
+  let res = null;
+  if (near.length >= 3) {
+    let best = null;
+    for (let z0 = 300; z0 <= 2900; z0 += 25) {
+      let a = 0, b = 0;
+      const pw = near.map(([x, d]) => { const p = Math.max(0, x[3] - z0) ** 1.5, w = 1 / (d + 4) ** 2; a += w * p * x[4]; b += w * p * p; return [p, w, x[4]]; });
+      const g = b > 0 ? Math.max(0, a / b) : 0;
+      let e = 0; for (const [p, w, hs] of pw) e += w * (g * p - hs) ** 2;
+      if (!best || e < best.e) best = {e, z0, g};
+    }
+    const cap = Math.max(...near.map(([x]) => x[4])) * 1.15;
+    res = {z0:best.z0, g:best.g, cap, near:near.map(([x]) => x)};
+  }
+  SNOWFIT.set(t.id, res); return res;
+}
+function snowAt(f, ll, z) {
+  const ref = f.near.map(x => ({x, d:kmD(ll[0], ll[1], x[1], x[2])})).map(o => ({...o, k:o.d + Math.abs(o.x[3] - z) / 150})).sort((a, b) => a.k - b.k)[0];
+  const model = Math.min(f.cap, f.g * Math.max(0, z - f.z0) ** 1.5);
+  const direct = ref && ref.d <= 6 && Math.abs(ref.x[3] - z) <= 200;
+  const flat = direct ? ref.x[4] : Math.round(model);
+  return {flat, v:Math.round(flat * HANG), lo:Math.round(flat * HANG_LO), hi:Math.round(flat * HANG_HI), ref, direct};
+}
+function zForFlat(f, hs) { return f.g > 0 ? f.z0 + (hs / f.g) ** (2 / 3) : 9999; }
+function snowMapFor(t) {
+  const m = C.snowmap && C.snowmap.tours && C.snowmap.tours[t.id];
+  return m ? {start:m[0], top:m[1], min:m[2], mean:m[3], max:m[4], cov:m[5], hn1:m[6], hn2:m[7], hn3:m[8]} : null;
+}
+function evalSnow(t) {
+  const m = snowMapFor(t);
+  if (!m) return evalSnowStations(t);
+  const out = {m, f:snowFit(t), score:50, chips:[], gate:null};
+  // Rot: zu wenig Schnee
+  if (m.mean < 15 || m.cov < 40 || (m.start < 5 && m.mean < 25)) {
+    out.gate = 'bad'; out.chips.push([`Zu wenig Schnee: Ø ${m.mean} cm, ${m.cov} % der Route bedeckt`, 'alert']);
+  } else {
+    // Orange: knapp (Frühwinter-typisch)
+    const why = [];
+    if (m.mean < 40) why.push(`Ø nur ${m.mean} cm`);
+    if (m.cov < 80) why.push(`nur ${m.cov} % bedeckt`);
+    if (m.min < 10) why.push(`stellenweise ${m.min} cm`);
+    if (m.start < 10) why.push(m.start < 5 ? 'Start aper: Ski tragen' : `Start ${m.start} cm`);
+    if (m.top < 20) why.push(`oben ${m.top} cm`);
+    if (why.length) { out.gate = 'mid'; out.chips.push([`Schnee knapp: ${why.join(', ')}`, 'warn']); }
+  }
+  if (m.hn2 != null && m.hn2 >= 1) out.chips.push([`Neuschnee 24 h ${m.hn1 ?? 0} · 48 h ${m.hn2} · 72 h ${m.hn3 ?? m.hn2} cm`, m.hn3 >= 40 ? 'alert' : m.hn2 >= 20 ? 'warn' : '']);
+  out.score = Math.round(0.6 * clamp((m.mean - 10) * 2, 0, 100) + 0.4 * clamp((m.cov - 50) * 2, 0, 100));
+  return out;
+}
+function evalSnowStations(t) {
+  const f = snowFit(t);
+  const out = {f, score:50, chips:[], gate:null, s0:null, s1:null};
+  if (!f) { out.chips.push(['Schneehöhe unbekannt', 'warn']); return out; }
+  const s0 = snowAt(f, t.startLL, t.startElev), s1 = snowAt(f, t.summit, t.elev);
+  out.s0 = s0; out.s1 = s1;
+  // Höhe, ab der am Hang etwa 15 cm liegen (Messfeld ≈ 15 / 0.4 cm)
+  const z15 = Math.min(zForFlat(f, 15 / HANG), 9999);
+  out.from = Math.round(z15 / 50) * 50;
+  if (s0.v < 6) {
+    if (z15 > t.elev - 100) { out.gate = 'bad'; out.chips.push(['Kaum Schnee auf der ganzen Tour', 'alert']); }
+    else if (z15 - t.startElev > 200) { out.gate = 'bad'; out.chips.push([`Zu wenig Schnee am Start, Ski tragen bis ca. ${out.from} m`, 'alert']); }
+    else { out.gate = 'mid'; out.chips.push([`Sehr wenig Schnee am Start (~${s0.lo}–${s0.hi} cm)`, 'warn']); }
+  } else if (s0.v < 15) { out.gate = 'mid'; out.chips.push([`Wenig Schnee am Start (~${s0.lo}–${s0.hi} cm)`, 'warn']); }
+  if (s1.v < 12 && out.gate !== 'bad') { out.gate = 'mid'; out.chips.push([`Oben wenig Schnee (~${s1.lo}–${s1.hi} cm): Steine`, 'warn']); }
+  if (out.gate !== 'bad' && s0.flat < 50) out.chips.push(['Schnee lückenhaft: Sonnenhänge, Grate oft aper', 'warn']);
+  out.score = Math.round(0.6 * clamp(s0.v * 5, 0, 100) + 0.4 * clamp(s1.v * 3, 0, 100));
+  return out;
+}
+function bulletinDay() { return zd(new Date(C.slf.valid.endTime)); }
+
+function evalAval(t, day) {
+  const reg = C.slf.regions[t.region];
+  const b = reg && C.slf.bulletins[reg[0]];
+  const out = {b, L:null, core:null, flag:null, chips:[], allowed:null, margin:null, score:60, amp:'mid'};
+  if (!b) { out.flag = 'none'; return out; }
+  const lv = (v, s) => v + (s || 0) / 3;
+  const app = b.r.filter(r => r.v && (r.lo == null || t.elev >= +r.lo) && (r.hi == null || t.startElev <= +r.hi));
+  if (!app.length) { out.flag = 'none'; return out; }
+  const main = Math.max(...app.map(r => lv(r.v, r.s)));
+  out.main = main;
+  const probs = b.pr.filter(p => p.t !== 'gliding_snow' && p.t !== 'favourable_situation');
+  let L = main;
+  if (probs.length) {
+    const m = probs.map(p => ({p, e:(p.lo == null || t.elev >= +p.lo) && (p.hi == null || t.startElev <= +p.hi),
+      a:!p.asp.length || p.asp.some(a => t.aspects.includes(a)), L:p.v ? lv(p.v, p.s) : main}));
+    const hit = m.filter(x => x.e && x.a);
+    if (hit.length) { L = Math.max(...hit.map(x => x.L)); out.core = hit.sort((x, y) => y.L - x.L)[0].p; }
+    else if (m.some(x => x.e)) { const x = m.filter(x => x.e).sort((x, y) => y.L - x.L)[0]; L = x.L - 1/3; out.core = x.p; out.flag = 'asp'; }
+    else { L = main - 1/3; out.core = m.sort((x, y) => y.L - x.L)[0].p; out.flag = 'out'; }
+  }
+  L = clamp(L, 1, 5);
+  out.Lb = L;
+  if (S.mode) L = Math.min(5, L + 1/3);
+  out.L = L;
+  out.allowed = L >= 4.67 ? 25 : 50 - 5 * L;
+  out.slope = slopeOf(t);
+  out.margin = out.allowed - out.slope;
+  const base = L <= 2 ? 100 - (L - 1) * 18 : L <= 3 ? 82 - (L - 2) * 34 : L <= 4 ? 48 - (L - 3) * 36 : Math.max(0, 12 - (L - 4) * 12);
+  const mg = out.margin;
+  const adj = mg >= 3 ? 0 : mg >= 0 ? -(3 - mg) * 5 : -15 + mg * 8;
+  out.score = clamp(base + adj, 0, 100);
+  out.amp = (L >= 3.67 || mg < -1.5) ? 'bad' : (mg < 1.5 || L >= 2.67) ? 'mid' : 'good';
+  const types = b.pr.map(p => p.t);
+  if (types.includes('wind_slab')) out.chips.push(['Triebschnee (SLF)', 'warn']);
+  if (types.includes('wet_snow')) out.chips.push(['Nassschnee: früh zurück sein', 'warn']);
+  if (types.includes('gliding_snow')) out.chips.push(['Gleitschnee: Rissen fernbleiben', '']);
+  if (types.includes('persistent_weak_layers')) out.chips.push(['Altschnee-Problem', 'warn']);
+  return out;
+}
+
+/* Kammwind: stärkster Wert aus Prognosepunkt, MeteoSchweiz-Gipfelpunkt und freier Atmosphäre auf Gipfelhöhe (850/700/600 hPa) */
+const faAt = (z, w85, w70, w60) => {
+  if (w85 == null || w70 == null) return null;
+  if (z <= 1500) return w85;
+  if (z <= 3000) return w85 + (w70 - w85) * (z - 1500) / 1500;
+  return w60 == null ? w70 : w70 + (w60 - w70) * Math.min(1, (z - 3000) / 1200);
+};
+function ridgeWind(t, day) {
+  const W = (C.wx.points[t.wx.id] || {})[day], R = t.rx ? (C.wx.points[t.rx.id] || {})[day] : null;
+  const out = {w:0, g:0, dir:null, src:'Prognosepunkt', fa:null, R};
+  if (W) { out.w = W.wind; out.g = Math.max(W.gust, W.wind); out.dir = W.dir; }
+  if (R) { if (R.wind > out.w) { out.w = R.wind; out.dir = R.dir; out.src = 'Gipfelpunkt'; } out.g = Math.max(out.g, R.gust, R.wind); }
+  const fa = (R && R.fa) || (W && W.fa);
+  if (fa) {
+    let mx = 0, md = null;
+    for (const [h, w85, w70, w60, d70] of fa) { if (h < 8 || h > 14) continue; const v = faAt(t.elev, w85, w70, w60); if (v != null && v > mx) { mx = v; md = d70; } }
+    out.fa = Math.round(mx);
+    if (mx > out.w) { out.w = Math.round(mx); out.dir = md; out.src = 'freie Atmosphäre'; }
+    out.g = Math.max(out.g, Math.round(mx * 1.35));
+  }
+  return out;
+}
+function evalWx(t, day, av) {
+  const W = (C.wx.points[wxKey(t)] || {})[day];
+  const out = {W, score:50, chips:[], wind:null};
+  if (!W) { out.chips.push(['Keine Wetterprognose', 'warn']); return out; }
+  const K = ridgeWind(t, day); out.K = K;
+  let s = 100;
+  s -= Math.min(45, W.pr * 12);
+  if (W.pp != null) s -= Math.max(0, W.pp - 30) * 0.3;
+  s -= (1 - Math.min(1, W.sun / 5)) * 25;
+  const w = K.w, g = K.g;
+  s -= w < 20 ? 0 : w < 30 ? 5 : w < 40 ? 12 : w < 60 ? 25 : 45;
+  s -= g >= 80 ? 20 : g >= 60 ? 10 : 0;
+  const cat = w < 20 ? 'schwach' : w < 40 ? 'mässig' : w < 60 ? 'stark' : w < 75 ? 'stürmisch' : 'Sturm';
+  out.wind = cat;
+  if (W.sun < 1.5 && W.low > 0.5) { s -= 10; out.chips.push(['Nebel, schlechte Sicht', 'warn']); }
+  const snowFall = (W.flMin != null && W.flMin < t.elev - 150) ? (W.prNight + W.pr) : 0;
+  if (snowFall >= 3) out.chips.push([`Neuschnee ca. ${Math.round(snowFall)} cm`, 'warn']);
+  const recent = av.b && av.b.wx.length ? (av.b.wx[av.b.wx.length - 1].ns2500 || 0) : 0;
+  const sm = snowMapFor(t), hn2 = sm && sm.hn2 != null ? sm.hn2 : 0;
+  if (w >= 30 && (snowFall >= 5 || recent >= 10 || hn2 >= 10)) out.chips.push(['Frischer Triebschnee wahrscheinlich', 'alert']);
+  else if (w >= 40) out.chips.push(['Starker Wind: Triebschnee möglich', 'warn']);
+  if (W.fl != null && W.fl > t.elev + 300 && W.tmax > 3) { s -= 5; out.chips.push(['Warm: Nassschnee ab Mittag', 'warn']); }
+  if (W.t9 != null && w >= 10) {
+    const v = w ** 0.16, wc = 13.12 + 0.6215 * W.t9 - 11.37 * v + 0.3965 * W.t9 * v;
+    if (wc <= -15) out.chips.push([`Windchill ${Math.round(wc)}°`, wc <= -25 ? 'alert' : 'warn']);
+  }
+  out.score = clamp(s, 0, 100);
+  return out;
+}
+
+function evaluate() {
+  const day = DAYS[S.day];
+  const wsum = S.w.a + S.w.w + (S.w.s ?? 15) + S.w.d + S.w.t || 1;
+  return T.map(t => {
+    const tr = travel(t);
+    const av = evalAval(t, day);
+    const wx = evalWx(t, day, av);
+    const sn = evalSnow(t);
+    const g = GRADE[t.grade] ?? 2;
+    const tooHard = g > S.lvl + 0.34;
+    const dScore = g <= S.lvl ? 100 - (S.lvl - g) * 30 : 65;
+    const noLoc = !curOrigin();
+    const far = !noLoc && (tr == null || tr > S.drive);
+    const hrs = tourHours(t);
+    const short = (S.minH > 0 && hrs < S.minH - 0.01) || (S.minHm > 0 && t.ascent < S.minHm);
+    const long = (S.maxH < H_MAX && hrs > S.maxH + 0.01) || (S.maxHm < HM_MAX && t.ascent > S.maxHm);
+    const tScore = noLoc ? 50 : tr == null ? 0 : tr <= 30 ? 100 : clamp(100 * (S.drive - tr) / Math.max(1, S.drive - 30), 0, 100);
+    let tot = (S.w.a * av.score + S.w.w * wx.score + (S.w.s ?? 15) * sn.score + S.w.d * dScore + S.w.t * tScore) / wsum;
+    if (av.amp === 'bad') tot = Math.min(tot, 25); else if (av.amp === 'mid') tot = Math.min(tot, 74);
+    if (sn.gate === 'bad') tot = Math.min(tot, 35); else if (sn.gate === 'mid') tot = Math.min(tot, 60);
+    if (wx.score < 30) tot = Math.min(tot, 45);
+    tot = Math.round(tot);
+    const verdict = (av.amp === 'bad' || sn.gate === 'bad' || tot < 40) ? 'bad' : (av.amp === 'mid' || sn.gate === 'mid' || tot < 60) ? 'mid' : 'good';
+    return {t, tr, av, wx, sn, dScore, tScore, tot, verdict, tooHard, far, short, long, noLoc, hidden: tooHard || far || short || long};
+  }).sort((a, b) => b.tot - a.tot || (a.tr ?? 999) - (b.tr ?? 999));
+}
+
+/* ---------- rendering ---------- */
+function dangerChip(av) {
+  if (av.L == null) return `<span class="chip warn">Keine Gefahrenstufe</span>`;
+  const v = Math.round(av.main);
+  const fg = v >= 4 ? '#fff' : '#111';
+  const extra = av.flag === 'out' ? ', Tour unter Kernzone' : av.flag === 'asp' ? ', Exposition ausserhalb' : '';
+  return `<span class="chip dg" style="background:${DCOL[v]};color:${fg}" title="SLF-Gefahrenstufe der Region; gerechnet wird mit ${lvTxt(av.L)}">Lawinen ${lvTxt(av.main)} ${DNAME[v]}${extra}</span>`;
+}
+function snowChip(sn) {
+  if (sn.m) {
+    const cls = sn.gate === 'bad' ? 'alert' : sn.gate === 'mid' ? 'warn' : '';
+    return `<span class="chip ${cls}" title="SLF-Schneekarte entlang der Route">Schnee Route (SLF): ${sn.m.min}–${sn.m.max} cm, Ø ${sn.m.mean} cm · ${sn.m.cov} % der Route schneebedeckt</span>`;
+  }
+  if (!sn.s0) return '';
+  const cls = sn.gate === 'bad' ? 'alert' : sn.gate === 'mid' ? 'warn' : '';
+  return `<span class="chip ${cls}" title="Geschätzte Schneehöhe am Hang aus Messstationen">Schnee (Schätzung): Start ${sn.s0.lo}–${sn.s0.hi} cm, oben ${sn.s1.lo}–${sn.s1.hi} cm</span>`;
+}
+function windChip(wx) {
+  const K = wx.K; if (!K) return '';
+  const cls = K.w >= 40 || K.g >= 70 ? 'alert' : K.w >= 25 || K.g >= 50 ? 'warn' : '';
+  const arrow = K.dir != null ? `<span class="arrow" style="transform:rotate(${K.dir}deg)" aria-hidden="true">↓</span>` : '';
+  return `<span class="chip ${cls}" title="Kamm-/Gipfelwind 8–15 Uhr, stärkster Wert aus Prognosepunkt, Gipfelpunkt und freier Atmosphäre">${arrow}Kammwind ${K.w} km/h ${esc(compass(K.dir))}, Böen ${K.g}</span>`;
+}
+function wxChips(wx) {
+  const W = wx.W; if (!W) return '';
+  const sky = W.pr >= 1 ? (W.flMin != null && W.flMin < 1800 ? `Schneefall ${W.pr} mm` : `Niederschlag ${W.pr} mm`) : W.sun >= 4.5 ? 'sonnig' : W.sun >= 2.5 ? 'teils sonnig' : 'bewölkt';
+  return `<span class="chip ${W.pr >= 1 ? 'warn' : ''}">${sky}, ${W.sun.toFixed(1)} h Sonne</span>`
+    + (W.fl != null ? `<span class="chip">0°-Grenze ${Math.round(W.fl / 50) * 50} m</span>` : '')
+    + (W.t9 != null ? `<span class="chip">${W.t9 > 0 ? '+' : ''}${Math.round(W.t9)}° um 9 Uhr</span>` : '');
+}
+function whyLine(r) {
+  const {av, t} = r;
+  if (av.L == null) return `<span class="v mid">Keine Gefahrenbeurteilung für diese Höhe.</span> Bulletin direkt prüfen.`;
+  const ct = x => (x || '').replace(/\.\s*$/, '');
+  const core = av.core ? (av.flag === 'out' ? `Tour unterhalb der Kernzone (${esc(ct(av.core.core).replace(/^Gefahrenstufe "[^"]+" \([^)]*\) /, ''))})` : av.flag === 'asp' ? 'Kernzone in der Höhe erreicht, Exposition laut Tourendaten ausserhalb – im Gelände prüfen' : `In der Kernzone: ${esc(ct(av.core.core).replace(/^Gefahrenstufe /, ''))}`) : 'Keine Kernzone angegeben';
+  const mg = av.margin;
+  const sl = av.slope ?? t.slope;
+  const v = mg < -1.5 ? `<span class="v bad">Steilste Stelle ~${sl}° liegt über dem Limit von ${Math.round(av.allowed)}°.</span>` :
+            mg < 1.5 ? `<span class="v mid">Steilste Stelle ~${sl}° knapp am Limit von ${Math.round(av.allowed)}°.</span>` :
+                       `<span class="v good">Steilste Stelle ~${sl}° unter dem Limit von ${Math.round(av.allowed)}°.</span>`;
+  const eff = Math.abs(av.L - av.main) > 0.1 ? ` Gerechnet mit Stufe ${lvTxt(av.L)}${S.mode ? ' (vorsichtig)' : ''}.` : '';
+  const sn = r.sn && r.sn.gate === 'bad' ? ` <span class="v bad">Zu wenig Schnee${r.sn.from ? `: ausreichend erst ab ca. ${r.sn.from} m` : ' auf der Route'}.</span>` : r.sn && r.sn.gate === 'mid' ? ` <span class="v mid">Schnee knapp – vor der Tour prüfen.</span>` : '';
+  return `${v} ${core}.${eff}${sn}`;
+}
+function hoursHTML(W) {
+  const hr = (W.hr || []).filter(h => h[1] != null);
+  if (!hr.length) return '';
+  const mx = Math.max(40, ...hr.map(h => h[2] || 0));
+  return `<div class="hours" aria-label="Wind pro Stunde">${hr.map(([h, w, g]) =>
+    `<div class="hcol"><span class="hv">${Math.round(w)}</span><div class="hbar" style="height:${Math.max(2, w / mx * 62)}px"></div>${g != null ? `<div class="hgust" style="bottom:${16 + g / mx * 62}px"></div>` : ''}<span class="hl">${h}</span></div>`).join('')}</div>
+    <div class="hkey"><i></i>Mittelwind km/h <i class="g" style="margin-left:10px"></i>Böen, ${hr[0][0]}–${hr[hr.length - 1][0]} Uhr</div>`;
+}
+const fmtT = s => String(s || '').replace(/^0(\d):/, '$1:').replace(/:00 h$/, ' h').replace(/ h$/, ' h');
+function snowDetails(r) {
+  const sn = r.sn, f = sn && sn.f;
+  const sac = r.t.sac && /^https:\/\/www\.sac-cas\.ch\//.test(r.t.sac) ? `<a href="${esc(r.t.sac)}">SAC-Tourenportal (ExoLabs)</a>` : '';
+  if (sn && sn.m) {
+    const m = sn.m, sm = C.snowmap;
+    const st = f ? [['Start', r.t.startLL, r.t.startElev], ['Gipfel', r.t.summit, r.t.elev]].map(([lab, ll, z]) => { const p = snowAt(f, ll, z); return p.ref ? `<li>${lab}: nächste Station ${esc(p.ref.x[0])} (${p.ref.x[3]} m, ${Math.round(p.ref.d)} km) ${p.ref.x[4]} cm, ${esc(p.ref.x[5])}</li>` : ''; }).join('') : '';
+    return `<p><b>SLF-Schneekarte entlang der Route:</b> ${m.min}–${m.max} cm, Ø ${m.mean} cm, ${m.cov} % bedeckt. Start ${m.start} cm, Gipfel ${m.top} cm.</p>
+      ${m.hn2 != null ? `<p><b>Neuschnee (SLF):</b> 24 h ${m.hn1 ?? 0} cm, 48 h ${m.hn2} cm, 72 h ${m.hn3 ?? '–'} cm.</p>` : ''}
+      <p class="note">Modell OSHD des SLF (ca. 250 m Raster); Schneehöhe vom ${sm.hsValid ? esc(dlab(zd(new Date(sm.hsValid)))) : '–'}, Neuschnee vom ${sm.hnValid ? esc(dlab(zd(new Date(sm.hnValid)))) : '–'} – Wind, Sonne und Wald machen lokal grosse Unterschiede.</p>
+      ${st ? `<ul>${st}</ul>` : ''}
+      <p>Vergleichen: ${sac}${sac ? ' · ' : ''}<a href="https://whiterisk.ch/de/snow/depth">SLF-Schneekarte (White Risk)</a></p>`;
+  }
+  if (!f) return '<p>Keine Messstationen in der Nähe.</p>';
+  const row = (lab, z, p) => `<li><b>${lab} (${z} m): Hang ca. ${p.lo}–${p.hi} cm</b> (Messfeld ~${p.flat} cm)${p.ref ? ` – nächste Station: ${esc(p.ref.x[0])} (${p.ref.x[3]} m, ${Math.round(p.ref.d)} km) ${p.ref.x[4]} cm, ${esc(p.ref.x[5])} ${esc(dlab(zd(new Date(p.ref.x[6]))))}` : ''}</li>`;
+  return `<ul>${row('Start', r.t.startElev, sn.s0)}${row('Gipfel', r.t.elev, sn.s1)}</ul>
+    <p style="margin-top:6px">Schätzung aus ${f.near.length} Messstationen im Umkreis. Messfelder liegen flach und windgeschützt; an Hängen und Graten liegt meist deutlich weniger, Sonnenhänge sind im Frühwinter oft aper. Die App rechnet deshalb mit 25–60 % des Messfeldwerts. Ca. 15 cm am Hang ab ${sn.from < 4000 ? `ca. ${sn.from} m` : 'unbekannt'}.</p>
+    ${r.t.sac && /^https:\/\/www\.sac-cas\.ch\//.test(r.t.sac) ? `<p><a href="${esc(r.t.sac)}">Schnee entlang der Route prüfen (SAC-Tourenportal, ExoLabs)</a></p>` : ''}`;
+}
+function detailsHTML(r) {
+  const {t, av, wx} = r, b = av.b, W = wx.W;
+  const [E, N] = lv95(t.summit[0], t.summit[1]);
+  const mapUrl = `https://map.geo.admin.ch/?lang=de&topic=ech&bgLayer=ch.swisstopo.pixelkarte-farbe-winter&layers=ch.swisstopo-karto.skitouren,ch.swisstopo.hangneigung-ueber_30&E=${E}&N=${N}&zoom=7`;
+  const probs = b ? b.pr.map(p => `<li><b>${esc(PROB[p.t] || p.t)}</b>${p.v ? ` (${subTxt(p.v, p.s)})` : ''}: ${esc(p.core || '')} ${esc(p.txt || '')}</li>`).join('') : '';
+  const ws = b && b.wx.length ? b.wx[b.wx.length - 1] : null;
+  return `<div class="dgrid">
+    <div><h4>Lawinenbulletin, Region ${esc(t.regionName || t.region)}</h4>
+      ${probs ? `<ul>${probs}</ul>` : '<p>Keine Angaben.</p>'}
+      ${ws ? (() => { const parts = [];
+        if (ws.ns1500 != null || ws.ns2500 != null) parts.push(`Neuschnee ${ws.ns1500 ?? '–'} cm auf 1500 m, ${ws.ns2500 ?? '–'} cm auf 2500 m`);
+        if (ws.wind != null) parts.push(`Wind ${ws.wind} km/h aus ${esc(ASP[ws.dir] || ws.dir || '–')}`);
+        return parts.length ? `<p style="margin-top:6px">Letzte 24 h laut SLF: ${parts.join('; ')}.</p>` : ''; })() : ''}
+      ${b && b.snow ? `<p style="color:var(--mut)">${esc(b.snow.slice(0, 420))}${b.snow.length > 420 ? ' …' : ''}</p>` : ''}
+    </div>
+    <div><h4>Wind auf Kamm- und Gipfelhöhe (${t.elev} m)</h4>
+      ${wx.K && wx.K.R ? hoursHTML(wx.K.R) : W ? hoursHTML(W) : ''}
+      ${wx.K ? `<p style="margin-top:6px"><b>Kammwind bis ${wx.K.w} km/h (${esc(wx.wind)}), Böen bis ${wx.K.g} km/h</b>, massgebend: ${esc(wx.K.src)}.</p>
+      <ul><li>Prognosepunkt ${esc(t.wx.name)} (${t.wx.h} m): ${W ? `${W.wind} km/h, Böen ${Math.max(W.gust, W.wind)}` : '–'}</li>
+      ${t.rx ? `<li>Gipfelpunkt ${esc(t.rx.name)} (${t.rx.h} m, ${t.rx.km} km): ${wx.K.R ? `${wx.K.R.wind} km/h, Böen ${Math.max(wx.K.R.gust, wx.K.R.wind)}` : '–'}</li>` : ''}
+      ${wx.K.fa != null ? `<li>Freie Atmosphäre auf ${t.elev} m (850/700/600 hPa): ${wx.K.fa} km/h</li>` : ''}</ul>` : ''}
+      ${W ? `<p>Temperatur ${W.tmin}° bis ${W.tmax}°, Niederschlag 8–15 Uhr ${W.pr} mm${W.pp != null ? ` (Wahrscheinlichkeit bis ${W.pp} %)` : ''}.</p>` : '<p>Keine Prognose.</p>'}
+    </div>
+    <div><h4>Schneehöhe</h4>${snowDetails(r)}</div>
+    <div><h4>Tour (SAC-Skitourenkarte)</h4><dl>
+      <dt>Route</dt><dd>${esc(t.route)}</dd>
+      <dt>Start</dt><dd>${t.startEst ? 'ca. ' : ''}${t.startElev} m${!t.lift && t.startElev >= 1400 ? ' (Zufahrt im Winter prüfen)' : ''}</dd>
+      ${t.lift ? `<dt>Bahn</dt><dd>${esc(t.lift)} – Öffnungszeiten und Saisonstart prüfen</dd><dt>Parkplatz</dt><dd>${esc(t.park)}</dd>` : ''}
+      <dt>Gipfel</dt><dd>${t.elev} m, ${t.ascent} Hm${t.time ? ', ' + esc(fmtT(t.time)) + ' Aufstieg' : ''}</dd>
+      <dt>Schwierigkeit</dt><dd>${esc(t.grade)} (SAC-Skitourenskala)</dd>
+      <dt>Exposition</dt><dd>${t.aspects.length ? t.aspects.map(a => ASP[a]).join(', ') : '–'} (aus dem Routenverlauf berechnet)</dd>
+      <dt>Steilste Stelle</dt><dd>ca. ${slopeOf(t)}° (SAC-Grad ab ${t.slope}°${t.steep ? `; Hangneigungskarte entlang der Route: ${steepTxt(t)}` : ''})</dd></dl>
+    </div>
+    <div><h4>Höhenprofil und Steilheit</h4><div class="prof" data-prof="${t.id}">${profileHTML(t)}</div></div>
+    ${wildHTML(t)}
+    <div><h4>Gegenprüfen</h4><div class="links">
+      ${t.sac && /^https:\/\/www\.sac-cas\.ch\//.test(t.sac) ? `<a href="${esc(t.sac)}">Route im SAC-Tourenportal</a>` : ''}
+      <a href="${esc(guruUrl(t))}">Skitourenguru: Risiko dieser Tour</a>
+      <a href="${mapUrl}">Karte mit Skirouten und Hangneigung</a>
+      <a href="${map3dUrl(t)}">3D-Ansicht map.geo.admin</a>
+      <a href="https://www.slf.ch/de/">SLF Bulletin</a>
+      <a href="https://www.meteoschweiz.admin.ch/#tab=forecast-map">MeteoSchweiz</a>
+      <a href="https://www.srf.ch/meteo">SRF Meteo</a>
+      <a href="https://www.alpenverein.de/bergwetter">DAV Bergwetter</a></div>
+    </div></div>`;
+}
+const steepTxt = t => { const [a30, a35, a40, a45] = t.steep || []; const p = [];
+  if (a35) p.push(`${a35} m ab 35°`); if (a40) p.push(`${a40} m ab 40°`); if (a45) p.push(`${a45} m ab 45°`);
+  return p.length ? p.join(', ') : a30 ? `${a30} m 30–35°, nichts steiler` : 'nirgends über 30°'; };
+/* Wildruhezonen (BAFU/Kantone) und eidg. Wildschutzgebiete entlang der Route */
+const inSeason = (sz, iso) => { const m = /(\d{1,2})\.(\d{1,2})\.\s*-\s*(\d{1,2})\.(\d{1,2})\./.exec(sz || ''); if (!m || !iso) return true;
+  const md = +iso.slice(5, 7) * 100 + +iso.slice(8, 10), a = +m[2] * 100 + +m[1], b = +m[4] * 100 + +m[3];
+  return a <= b ? md >= a && md <= b : md >= a || md <= b; };
+/* t.wz: [[Zonen-ID, Meter der Route in der Zone, % davon auf erlaubten Wegen/Routen]] → [Name, verbindlich, Bestimmung, Schutzzeit, Zusatz, Kanton, URL, Meter, %] */
+const zonesOf = t => (t.wz || []).map(([id, m, p]) => WILD.z[id] && WILD.z[id].concat([m, p])).filter(Boolean);
+/* Kurzform: 3 = Zutrittsverbot, 2 = nur auf bezeichneten Routen, 1 = Bestimmungen beachten (Fluggeräte-, Bahnregeln usw.) */
+const zoneRule = z => { const b = (z[2] + ' ' + z[4]).toLowerCase();
+  if (/fluggerät|gleitschirm|delta|drohne|luftfahrzeug|bahnbenützer|base-jump/.test(b) && !/wintersport|zu fuss/.test(b)) return [1, 'Bestimmungen beachten'];
+  const ban = /zutrittsverbot|betretverbot|betreten (und befahren )?verboten/.test(b), corridor = /eingezeichnet|bezeichnet|markiert|ausgenommen|gestattet|erlaubt|wegegebot|nur auf|routen/.test(b);
+  if (ban && !corridor) return z[8] >= 60 ? [2, 'nur auf bezeichneter Route'] : [3, 'Zutrittsverbot'];
+  if (ban || corridor) return [2, 'nur auf bezeichneten Routen'];
+  return [1, 'Bestimmungen beachten']; };
+function wildChip(t) {
+  const zs = zonesOf(t).filter(z => inSeason(z[3], DAYS[S.day])); if (!zs.length) return '';
+  const best = zs.map(z => [z[1] * 10 + zoneRule(z)[0], z]).sort((a, b) => b[0] - a[0])[0][1], [lvl, txt] = zoneRule(best);
+  return `<span class="chip${best[1] && lvl >= 2 ? ' warn' : ''}" title="${esc(best[0])}">Wildruhezone${best[1] ? '' : ' (empfohlen)'}: ${txt}</span>`;
+}
+function wildHTML(t) {
+  const zs = zonesOf(t), day = DAYS[S.day];
+  const jb = [...new Map((t.jb || []).map(([id, m]) => WILD.j[id] && WILD.j[id].concat([m])).filter(Boolean).map(j => [j[0] + j[1], j])).values()];
+  if (!zs.length && !jb.length) return '';
+  const [E, N] = lv95(t.summit[0], t.summit[1]);
+  const url = `https://map.geo.admin.ch/?lang=de&topic=ech&bgLayer=ch.swisstopo.pixelkarte-farbe-winter&layers=ch.bafu.wrz-wildruhezonen_portal,ch.bafu.bundesinventare-jagdbanngebiete,ch.swisstopo-karto.skitouren&E=${E}&N=${N}&zoom=6`;
+  const len = m => m >= 1000 ? `${String(Math.round(m / 100) / 10).replace('.', ',')} km` : `${m} m`;
+  return `<div><h4>Wildruhezonen und Wildschutzgebiete</h4><ul>
+    ${zs.map(z => `<li><b>${esc(z[0].replace(/\s*\(Nr\.[^)]*\)/, ''))}</b> (${z[1] ? 'verbindlich' : 'empfohlen'}${z[5] ? ', ' + esc(z[5]) : ''}): ${esc(z[2] || 'Bestimmungen beachten')}. Schutzzeit ${esc(z[3] || '–')}${inSeason(z[3], day) ? '' : ' (am gewählten Tag nicht aktiv)'}. Route ca. ${len(z[7])} in der Zone${z[8] ? `, davon ${z[8]} % auf eingezeichneten Wegen/Routen` : ''}.${z[4] ? ` <span style="color:var(--mut)">${esc(z[4])}</span>` : ''}${/^https?:\/\//.test(z[6]) ? ` <a href="${esc(z[6])}">Kanton</a>` : ''}</li>`).join('')}
+    ${jb.map(j => `<li><b>Eidg. Wildschutzgebiet ${esc(j[0])}</b>: ${esc(j[1])}, Route ca. ${len(j[3])} im Gebiet.${/^https:\/\//.test(j[2]) ? ` <a href="${esc(j[2])}">Objektblatt</a>` : ''}</li>`).join('')}</ul>
+    <p class="note">Auf der bezeichneten Route bleiben; massgebend ist die Signalisation vor Ort. <a href="${url}">Karte der Wildruhezonen</a></p></div>`;
+}
+/* map.geo.admin 3D: Kamera 3.5 km südlich des Gipfels, 2.5 km darüber, Blick nach Norden */
+const map3dUrl = t => { const [E, N] = lv95(t.summit[0], t.summit[1]), la = (t.summit[0] - 0.0315).toFixed(5), lo = t.summit[1].toFixed(5);
+  return `https://map.geo.admin.ch/#/map?lang=de&center=${E},${N}&z=8&bgLayer=ch.swisstopo.pixelkarte-farbe-winter&layers=ch.swisstopo-karto.skitouren;ch.swisstopo.hangneigung-ueber_30,,0.6;ch.bafu.wrz-wildruhezonen_portal,,0.7&3d&camera=${lo},${la},${t.elev + 2500},-35,0,`; };
+/* Höhenprofil (swisstopo) mit Steilheit je Abschnitt (Hangneigungskarte) */
+const SLC = ['var(--acc)', '#f2e50a', '#f46f24', '#de055b', '#c889bb', '#5a5a5a'];
+const SLN = ['unter 30°', '30–35°', '35–40°', '40–45°', '45–50°', 'über 50°'];
+function profileHTML(t) {
+  if (!LINES) return '<p class="note" style="margin:0">Profil wird geladen …</p>';
+  const L = LINES[t.id], pr = L && L.pr;
+  if (!pr || !pr.h || pr.h.length < 2) return '<p class="note" style="margin:0">Kein Profil für diese Route.</p>';
+  const W = 600, H = 170, pl = 42, pb = 22, pt = 12, prr = 10, h = pr.h, n = h.length;
+  const lo = Math.min(...h), hi = Math.max(...h), span = Math.max(150, hi - lo), base = lo - span * 0.08;
+  const X = i => pl + i / (n - 1) * (W - pl - prr), Y = v => pt + (1 - (v - base) / (hi - base)) * (H - pt - pb);
+  let svg = `<path d="M${X(0).toFixed(1)},${H - pb}${h.map((v, i) => `L${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('')}L${X(n - 1).toFixed(1)},${H - pb}Z" fill="color-mix(in srgb,var(--acc) 12%,transparent)"/>`;
+  const used = new Set();
+  for (let i = 0; i < n - 1; i++) {
+    const c = +(pr.c[i] || 0); used.add(c);
+    svg += `<line x1="${X(i).toFixed(1)}" y1="${Y(h[i]).toFixed(1)}" x2="${X(i + 1).toFixed(1)}" y2="${Y(h[i + 1]).toFixed(1)}" stroke="${SLC[c]}" stroke-width="${c ? 5 : 2.5}" stroke-linecap="round"/>`;
+  }
+  const km = pr.L / 1000;
+  svg += `<line x1="${pl}" y1="${H - pb}" x2="${W - prr}" y2="${H - pb}" stroke="var(--line)"/>`
+    + `<text x="${pl - 6}" y="${Y(hi) + 4}" text-anchor="end">${hi}</text><text x="${pl - 6}" y="${Y(lo) + 4}" text-anchor="end">${lo}</text>`
+    + `<text x="${pl}" y="${H - 6}">0 km</text><text x="${W - prr}" y="${H - 6}" text-anchor="end">${km.toFixed(1).replace('.', ',')} km</text>`
+    + `<text x="${(pl + W - prr) / 2}" y="${H - 6}" text-anchor="middle">${t.name.length > 30 ? '' : esc(t.name)} · ${hi - lo} m Höhenunterschied</text>`;
+  const key = [...used].filter(c => c > 0).sort().map(c => `<span><i style="background:${SLC[c]}"></i>${SLN[c]}</span>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Höhenprofil ${esc(t.name)} von ${lo} bis ${hi} m">${svg}</svg>
+    <div class="slk">${key || '<span>Keine Abschnitte über 30° auf der SAC-Linie</span>'}${key ? '<span>Hangneigung swisstopo entlang der SAC-Linie</span>' : ''}</div>`;
+}
+function fillProfiles() {
+  document.querySelectorAll('[data-prof]').forEach(el => { const t = T.find(x => x.id === el.dataset.prof); if (t) el.innerHTML = profileHTML(t); });
+}
+function cardHTML(r, i) {
+  const {t} = r;
+  const avChips = r.av.chips.map(([txt, cls]) => `<span class="chip ${cls}">${esc(txt)}</span>`).join('');
+  const wxCh = r.wx.chips.concat(r.sn.chips).map(([txt, cls]) => `<span class="chip ${cls}">${esc(txt)}</span>`).join('');
+  const bday = bulletinDay(), day = DAYS[S.day];
+  const prog = day > bday ? `<span class="chip warn" title="Das Bulletin für diesen Tag erscheint am Vorabend um 17 Uhr">Lawinen: Bulletin vom Vortag</span>` : '';
+  const fav = S.fav.includes(t.id);
+  const drive = r.noLoc ? '<span>Anfahrt: Standort wählen</span>' : `<span><b>${fmtMin(r.tr)}</b> ab ${esc(locLabel())}${t.lift ? ' + Bahn' : ''}</span>`;
+  const steep = t.steep && t.steep[2] >= 60 ? `<span class="chip warn" title="swisstopo-Hangneigungskarte entlang der SAC-Linie">Steilstellen: ${t.steep[2]} m ab 40°${t.steep[3] >= 30 ? `, ${t.steep[3]} m ab 45°` : ''}</span>` : '';
+  return `<li class="card${S.sel === t.id ? ' sel' : ''}" id="c_${t.id}" data-id="${t.id}">
+    <div class="rank num">${i + 1}</div>
+    <div>
+      <div class="ttl"><h3><button type="button" data-pick="${t.id}">${esc(t.name)}</button></h3><button class="fav" type="button" data-fav="${t.id}" aria-pressed="${fav}" aria-label="${fav ? 'Aus Favoriten entfernen' : 'Als Favorit merken'}" title="${fav ? 'Favorit' : 'Merken'}">${fav ? '★' : '☆'}</button><span>${esc(t.regionName || '')}</span></div>
+      <div class="route">${esc(t.route)}</div>
+      <div class="facts"><b>${t.elev} m</b><b>${t.ascent} Hm</b><b>${esc(t.grade)}</b>${t.time ? `<b>${esc(fmtT(t.time))}</b>` : ''}${drive}</div>
+    </div>
+    <div class="score ${r.verdict}" title="Gesamtwertung von 100">${r.tot}</div>
+    <div class="chips">${dangerChip(r.av)}${prog}${snowChip(r.sn)}${windChip(r.wx)}${wxChips(r.wx)}${steep}${avChips}${wxCh}${t.lift ? `<span class="chip warn">Bahn (${esc(t.lift)}): Öffnungszeiten prüfen</span>` : ''}${wildChip(t)}${r.tooHard ? '<span class="chip alert">Über deinem Niveau</span>' : ''}${r.far ? '<span class="chip warn">Ausserhalb Anfahrtslimit</span>' : ''}${r.short ? '<span class="chip">Kürzer als gewünscht</span>' : r.long ? '<span class="chip">Länger als gewünscht</span>' : ''}</div>
+    <p class="why">${whyLine(r)}</p>
+    <div class="acts">${LIVE_OK ? `<button class="act" type="button" data-3d="${t.id}">${ICON3D}3D-Gelände</button>` : `<a class="act" href="${map3dUrl(t)}">${ICON3D}3D-Karte</a>`}<a class="act" href="${esc(guruUrl(t))}">${ICONG}Skitourenguru</a>${t.sac && /^https:\/\/www\.sac-cas\.ch\//.test(t.sac) ? `<a class="act" href="${esc(t.sac)}">${ICONS}SAC-Route</a>` : ''}</div>
+    <details class="more"><summary>Details: Höhenprofil, Bulletin, Schnee, Wind pro Stunde</summary>${detailsHTML(r)}</details>
+  </li>`;
+}
+const ICON3D = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 20l7-12 4 6 3-4 6 10z"/></svg>';
+const ICONG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></svg>';
+const ICONS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 19c4-1 6-5 8-9s5-6 8-6"/><circle cx="4" cy="19" r="1.5"/></svg>';
+function bestHTML(r) {
+  if (!r) return `<div class="empty">Keine Tour passt zu deinen Eingaben. Erhöhe die maximale Anfahrt oder dein Niveau.</div>`;
+  const {t, av, wx} = r, W = wx.W;
+  const lv = av.L == null ? 'keine Gefahrenstufe' : `Lawinengefahr ${lvTxt(av.main)} (${DNAME[Math.round(av.main)]})${av.flag === 'out' ? ', Tour unter der Kernzone' : ''}`;
+  const sky = W ? (W.pr >= 1 ? `${W.pr} mm Niederschlag` : W.sun >= 4.5 ? 'sonnig' : W.sun >= 2.5 ? 'teils sonnig' : 'bewölkt') : 'Wetter unbekannt';
+  const wind = wx.K ? `Kammwind ${wx.K.w} km/h, Böen ${wx.K.g}` : '';
+  const head = r.verdict === 'good' ? 'Beste Wahl' : r.verdict === 'mid' ? 'Beste Wahl, mit Vorsicht' : 'Heute eher verzichten';
+  const drive = r.noLoc ? 'Anfahrt nicht gewertet (kein Standort).' : `${fmtMin(r.tr)} Fahrt ab ${esc(locLabel())}${t.lift ? ', danach ' + esc(t.lift) + ' (Öffnungszeiten prüfen)' : ''}.`;
+  return `<div class="best"><div><div class="k">${head} für ${esc(dlab(DAYS[S.day]))}</div><h2>${esc(t.name)}</h2></div>
+    <div class="score ${r.verdict}">${r.tot}</div>
+    <p>${esc(t.route)}: ${esc(t.elev)} m, ${t.ascent} Hm, ${esc(t.grade)}. ${esc(lv)}, ${esc(sky)}, ${esc(wind)}.${r.sn && r.sn.m ? ` Schnee laut SLF-Karte Ø ${r.sn.m.mean} cm (${r.sn.m.min}–${r.sn.m.max}), ${r.sn.m.cov} % bedeckt.` : r.sn && r.sn.s0 ? ` Schnee geschätzt: Start ${r.sn.s0.lo}–${r.sn.s0.hi} cm, oben ${r.sn.s1.lo}–${r.sn.s1.hi} cm.` : ''} ${drive}</p></div>`;
+}
+
+function update() {
+  RES = evaluate();
+  const favs = RES.filter(r => S.fav.includes(r.t.id));
+  if (S.favOnly && !favs.length) S.favOnly = false;
+  const vis = S.favOnly ? favs : RES.filter(r => S.all || !r.hidden);
+  const hid = RES.length - RES.filter(r => !r.hidden).length;
+  const hint = !curOrigin() ? `<div class="hint"><b>Standort wählen</b> (Ort, PLZ${LIVE_OK ? ' oder GPS' : ''}), dann rechnet die App die Autofahrzeit zu jeder Tour. Bis dahin zählt die Anfahrt nicht.</div>` : '';
+  $('#best').innerHTML = hint + bestHTML(RES.find(r => !r.hidden));
+  seg($('#favSeg'), [['Alle Touren', 0], [`★ Favoriten${S.fav.length ? ' (' + S.fav.length + ')' : ''}`, 1]], S.favOnly ? 1 : 0, v => { S.favOnly = v === '1'; save(); update(); });
+  const shown = S.more || S.favOnly ? vis : vis.slice(0, 12);
+  const empty = S.favOnly || vis.length ? '' : '<li class="empty">Keine Tour passt zu deinen Filtern.</li>';
+  $('#list').innerHTML = (S.favOnly && !favs.length ? '<li class="empty">Noch keine Favoriten: tippe bei einer Tour auf den Stern ☆.</li>' : '')
+    + shown.map(cardHTML).join('') + empty + (vis.length > shown.length ? `<li><button class="linkbtn" id="moreBtn" type="button">Weitere ${vis.length - shown.length} Touren anzeigen</button></li>` : '');
+  const mb = $('#moreBtn'); if (mb) mb.onclick = () => { S.more = true; update(); };
+  const tooHard = RES.filter(r => r.tooHard).length, far = RES.filter(r => r.far && !r.tooHard).length, short = RES.filter(r => (r.short || r.long) && !r.far && !r.tooHard).length;
+  $('#listSub').textContent = S.favOnly ? `${favs.length} Favoriten, aktuelle Bewertung` : `${RES.length - hid} von ${RES.length} Touren`;
+  const parts = [far ? `${far} Touren liegen über ${fmtMin(S.drive).replace(' 00', '')} Anfahrt` : '', tooHard ? `${tooHard} sind über deinem Niveau` : '', short ? `${short} passen nicht zu Aufstieg/Höhenmeter` : ''].filter(Boolean);
+  $('#hiddenNote').innerHTML = hid && !S.favOnly ? `${parts.join(', ')}. <button class="linkbtn" id="allBtn" type="button">${S.all ? 'Ausblenden' : 'Trotzdem anzeigen'}</button>` : '';
+  const ab = $('#allBtn'); if (ab) ab.onclick = () => { S.all = !S.all; update(); };
+  status(); drawMap(); wxSection(); sumText();
+}
+
+function status() {
+  const s = C.slf, bEnd = new Date(s.valid.endTime), now = new Date();
+  const run = C.wx.run; const rd = run ? new Date(Date.UTC(+run.slice(0,4), +run.slice(4,6) - 1, +run.slice(6,8), +run.slice(8,10))) : null;
+  const old = now - new Date(C.generated) > 20 * 3600e3;
+  const wxLine = C.wx.live ? `<span>Wetter ${esc(C.wx.src || 'Open-Meteo')}, geladen <b>${dlab(zd(new Date(C.wx.run)))} ${zt(new Date(C.wx.run))}</b></span>`
+    : `<span>Wetter MeteoSchweiz, Lauf <b>${rd ? dlab(zd(rd)) + ' ' + zt(rd) : '–'}</b></span>`;
+  const liveLine = !LIVE_OK ? '' : LIVE.state === 'loading' ? '<span class="live">Live-Daten werden geladen …</span>'
+    : LIVE.state === 'ok' ? `<span class="live">Live aktualisiert ${zt(LIVE.at)}</span>`
+    : LIVE.state === 'err' ? `<span class="warn">Keine Verbindung: ${esc(LIVE.msg || '')} – gespeicherte Daten</span>`
+    : LIVE.state === 'cache' ? `<span>Gespeicherte Daten von ${zt(LIVE.at)}</span>` : '';
+  $('#status').innerHTML = `<span>Lawinenbulletin SLF gültig bis <b>${dlab(zd(bEnd))} ${zt(bEnd)}</b></span>` + wxLine + liveLine
+    + (old && !(LIVE_OK && LIVE.state === 'loading') ? `<span class="warn">Daten älter als 20 Stunden${LIVE_OK ? ' – Aktualisieren tippen' : ''}</span>` : '')
+    + (LIVE_OK ? `<button class="refresh" id="refresh" type="button" ${LIVE.state === 'loading' ? 'disabled' : ''}>Aktualisieren</button>` : '');
+  const rb = $('#refresh'); if (rb) rb.onclick = () => refreshLive();
+  $('#foot').textContent = `Datenstand ${new Date(C.generated).toLocaleString('de-CH', {timeZone:'Europe/Zurich'})}. Touren: ${T.length} (SAC-Skitourenkarte, ganze Schweiz), Orte: ${P.origins.length}, Parkplätze: ${P.dests.length}, Schneemessstationen: ${(C.snow && C.snow.st.length) || 0}.`;
+}
+
+/* ---------- map ---------- */
+const TOWNS = [['Sion',46.233,7.360],['Martigny',46.102,7.072],['Visp',46.293,7.882],['Zermatt',46.020,7.749],['Saas-Fee',46.108,7.928],['Verbier',46.096,7.228],['Arolla',46.025,7.483],['Andermatt',46.636,8.594],['Airolo',46.528,8.610],['Bellinzona',46.195,9.024],['Locarno',46.170,8.795],['Disentis',46.703,8.852],['Glarus',47.040,9.068],['Engelberg',46.820,8.403],['Altdorf',46.881,8.644],['St. Moritz',46.498,9.839],['Pontresina',46.491,9.902],['Scuol',46.797,10.299],['Klosters',46.869,9.881],['Arosa',46.778,9.679],['Splügen',46.551,9.322],['Vals',46.617,9.180],['Sargans',47.045,9.445],['St. Gallen',47.424,9.377],['Wildhaus',47.205,9.354],['Château-d\'Oex',46.475,7.137],['Bulle',46.619,7.057],['Bern',46.948,7.447],['Thun',46.758,7.628],['Interlaken',46.686,7.863],['Langnau',46.940,7.787],['Frutigen',46.588,7.648],['Adelboden',46.492,7.560],['Kandersteg',46.495,7.673],['Grindelwald',46.624,8.041],['Lauterbrunnen',46.593,7.909],['Meiringen',46.728,8.187],['Gstaad',46.475,7.286],['Lenk',46.457,7.443],['Zweisimmen',46.555,7.373],['Luzern',47.050,8.309],['Freiburg',46.806,7.161],['Sitten',46.233,7.360],['Brig',46.316,7.988],['Davos',46.802,9.836],['Zürich',47.377,8.540],['Chur',46.850,9.530],['Lausanne',46.520,6.633],['Schwyz',47.020,8.653],['Sarnen',46.896,8.246],['Spiez',46.686,7.680],['Leukerbad',46.379,7.628]];
+let drawn = null;
+function drawMap() {
+  const el = $('#map');
+  const vis = RES.filter(r => S.all || !r.hidden);
+  const o = curOrigin();
+  const pts = vis.slice(0, 40).map(r => r.t.summit).concat(o ? [[o.la, o.lo]] : []);
+  if (!pts.length) pts.push([46.6, 7.6]);
+  let la0 = Math.min(...pts.map(p => p[0])), la1 = Math.max(...pts.map(p => p[0]));
+  let lo0 = Math.min(...pts.map(p => p[1])), lo1 = Math.max(...pts.map(p => p[1]));
+  const kx = Math.cos(46.7 * Math.PI / 180);
+  const dLa = Math.max(la1 - la0, 0.25), dLo = Math.max(lo1 - lo0, 0.35);
+  la0 -= dLa * 0.08; la1 += dLa * 0.08; lo0 -= dLo * 0.06; lo1 += dLo * 0.06;
+  const vis5 = vis.slice(0, 40);
+  const day = DAYS[S.day];
+  $('#mapSub').textContent = `${dlab(day)} · ${day > bulletinDay() ? 'Bulletin vom Vortag' : 'aktuelles Bulletin'}`;
+  const draw = () => {
+    const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+    const pad = 14;
+    const sx = (W - 2 * pad) / ((lo1 - lo0) * kx), sy = (H - 2 * pad) / (la1 - la0), s = Math.min(sx, sy);
+    const ox = pad + (W - 2 * pad - (lo1 - lo0) * kx * s) / 2, oy = pad + (H - 2 * pad - (la1 - la0) * s) / 2;
+    const X = lo => ox + (lo - lo0) * kx * s, Y = la => oy + (la1 - la) * s;
+    const path = ring => 'M' + ring.map(([lo, la]) => X(lo).toFixed(1) + ',' + Y(la).toFixed(1)).join('L') + 'Z';
+    let svg = '';
+    for (const [id, rg] of Object.entries(MAP.r)) {
+      const v = C.slf.regions[id]; const lvl = v ? Math.floor((v[1] + 1) / 3) : 0;
+      const fill = lvl ? DCOL[lvl] : 'var(--panel2)';
+      svg += `<path d="${rg.p.map(path).join('')}" fill="${fill}" fill-opacity="${lvl ? .62 : 1}" stroke="var(--rstroke)" stroke-width="0.8"><title>${esc(rg.n)}${v ? ': Stufe ' + subTxt(lvl, v[1] - lvl * 3) + ' ' + DNAME[lvl] : ''}</title></path>`;
+    }
+    for (const lk of MAP.l) svg += `<path d="${lk.p.map(path).join('')}" fill="var(--lake)"><title>${esc(lk.n)}</title></path>`;
+    // towns
+    const taken = [];
+    const free = (x, y, w, h) => !taken.some(b => x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]);
+    // markers with simple repulsion
+    const mk = vis5.map((r, i) => ({r, i, x:X(r.t.summit[1]), y:Y(r.t.summit[0]), rad: i < 10 ? 11 : 5}));
+    for (let k = 0; k < 4; k++) for (let a = 0; a < mk.length; a++) for (let b = a + 1; b < mk.length; b++) {
+      const A = mk[a], B = mk[b], dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy) || .01, need = A.rad + B.rad + 2;
+      if (d < need) { const push = (need - d) / 2, ux = dx / d, uy = dy / d; A.x -= ux * push; A.y -= uy * push; B.x += ux * push; B.y += uy * push; }
+    }
+    mk.forEach(m => taken.push([m.x - m.rad, m.y - m.rad, m.rad * 2, m.rad * 2]));
+    let townSvg = '';
+    for (const [n, la, lo] of TOWNS) {
+      if (la < la0 || la > la1 || lo < lo0 || lo > lo1) continue;
+      const x = X(lo), y = Y(la), w = n.length * 6.6 + 8;
+      if (!free(x - 3, y - 12, w, 16)) continue;
+      taken.push([x - 3, y - 12, w, 16]);
+      townSvg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.4" fill="var(--ink)"/><text x="${(x + 5).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-size="12" fill="var(--ink)">${esc(n)}</text>`;
+    }
+    svg += townSvg;
+    const vc = {good:'var(--good)', mid:'var(--mid)', bad:'var(--bad)'};
+    for (const m of mk.slice().reverse()) {
+      const sel = S.sel === m.r.t.id;
+      const R = m.rad + (sel ? 3 : 0);
+      svg += `<g class="mk" data-id="${m.r.t.id}" style="cursor:pointer"><title>${m.i + 1}. ${esc(m.r.t.name)} (${m.r.tot})</title>`
+        + (sel ? `<circle cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="${R + 5}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>` : '')
+        + `<circle cx="${m.x.toFixed(1)}" cy="${m.y.toFixed(1)}" r="${R}" fill="${vc[m.r.verdict]}" stroke="#fff" stroke-width="2"/>`
+        + (m.i < 10 ? `<text x="${m.x.toFixed(1)}" y="${(m.y + 4).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" style="stroke:none">${m.i + 1}</text>` : '')
+        + `</g>`;
+    }
+    if (o) {
+      const x = X(o.lo), y = Y(o.la);
+      svg += `<g><rect x="${(x - 7).toFixed(1)}" y="${(y - 7).toFixed(1)}" width="14" height="14" transform="rotate(45 ${x.toFixed(1)} ${y.toFixed(1)})" fill="var(--acc)" stroke="#fff" stroke-width="2"/><text x="${(x + 12).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-size="13" font-weight="700" fill="var(--acc)">${esc(o.n === GPS_NAME ? 'Mein Standort' : o.n)}</text></g>`;
+    }
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${svg}</svg>`;
+  };
+  drawn = draw; draw();
+  $('#legend').innerHTML = [1,2,3,4,5].map(v => `<span><i style="background:${DCOL[v]}"></i>${v} ${DNAME[v]}</span>`).join('')
+    + `<span><span class="pin">1</span>Rang, Farbe = Empfehlung</span><span><span class="pin" style="background:var(--acc);border-radius:2px;transform:rotate(45deg);width:12px;height:12px"></span> Standort</span>`;
+}
+const mapObs = new ResizeObserver(() => drawn && drawn());
+mapObs.observe($('#map'));
+$('#map').addEventListener('click', e => {
+  const g = e.target.closest('.mk'); if (!g) return;
+  select(g.dataset.id, true);
+});
+$('#list').addEventListener('click', e => {
+  const f = e.target.closest('[data-fav]');
+  if (f) { const id = f.dataset.fav, i = S.fav.indexOf(id); if (i >= 0) S.fav.splice(i, 1); else S.fav.push(id); save(); update(); return; }
+  const d3 = e.target.closest('[data-3d]');
+  if (d3) { open3D(d3.dataset['3d']); return; }
+  const b = e.target.closest('[data-pick]'); if (!b) return;
+  select(b.dataset.pick, false);
+});
+function select(id, scroll) {
+  if (!document.getElementById('c_' + id)) { S.more = true; S.favOnly = false; S.all = S.all || RES.find(r => r.t.id === id)?.hidden; update(); }
+  S.sel = S.sel === id && !scroll ? null : id;
+  document.querySelectorAll('.card').forEach(c => c.classList.toggle('sel', c.dataset.id === S.sel));
+  drawn && drawn();
+  if (scroll && S.sel) { const c = document.getElementById('c_' + id); if (c) c.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'center'}); }
+}
+
+/* ---------- Bergwetter ---------- */
+/* DAV-Bergwetter-Region einer Tour (GeoSphere Austria): Wallis Süd/Tessin, Graubünden Nord, Engadin Süd/Puschlav, sonst Berner/Glarner Alpen, Voralpen */
+function davRegion(t) {
+  const [la, lo] = t.summit;
+  if (lo >= 9.75 && la < 46.52) return '600038';
+  if (lo >= 9.15 && la >= 46.35) return '600034';
+  if (lo >= 8.35 && la < 46.45) return '600026';
+  if (lo < 8.45 && la < (lo < 7.9 ? 46.285 : 46.33)) return '600026';
+  return '600028';
+}
+function wxSection() {
+  const day = DAYS[S.day], dav0 = C.dav || {};
+  const top = RES.find(r => !r.hidden) || RES[0];
+  const rid = top ? davRegion(top.t) : '600028';
+  const dav = (dav0.regions && (dav0.regions[rid] || dav0.regions['600028'])) || {name:dav0.region, days:dav0.days};
+  const dd = (dav.days || {})[day];
+  let h = `<h3>${esc(dav.name || 'Berner Alpen')}: ${esc(dlab(day))}</h3>`;
+  if (dd && dd.text) h += `<p>${esc(dd.text)}</p>`;
+  const wa = (dav0.westalpen || {})[day];
+  if (wa && (!dd || wa.text !== dd.text)) h += `<p><b>${esc(wa.title)}.</b> ${esc(wa.text.slice(0, 700))}${wa.text.length > 700 ? ' …' : ''}</p>`;
+  const bl = dd && dd.blocks ? Object.entries(dd.blocks) : [];
+  if (bl.length) {
+    h += `<div class="scroll"><table><thead><tr><th>Zeit</th><th class="n">Wind 3500 m</th><th class="n">Böen</th><th class="n">2500 m</th><th class="n">0°-Grenze</th><th class="n">Schneefall&shy;grenze</th><th class="n">Sonne</th><th class="n">Neuschnee</th></tr></thead><tbody>`
+      + bl.map(([k, v]) => `<tr><td>${esc(k.replace('-', '–'))} Uhr</td><td class="n">${esc(v.wind_speed_3500m_kmh)} km/h ${esc(v.wind_direction_3500m || '')}</td><td class="n">${esc(v.wind_gusts_3500m_kmh)}</td><td class="n">${esc(v.temperature_2500m_C)}°</td><td class="n">${esc(v.frost_line_m)} m</td><td class="n">${esc(v.snow_line_m)} m</td><td class="n">${esc(v.sunshine_hours)} h</td><td class="n">${esc(v.new_snow_cm)} cm</td></tr>`).join('')
+      + `</tbody></table></div>`;
+  } else if (!dd || !dd.text) h += `<p>Für diesen Tag liegt noch kein Bergwetterbericht vor.</p>`;
+  h += `<p class="note">Region der besten Tour${top ? ` (${esc(top.t.name)})` : ''}. GeoSphere Austria für den Deutschen Alpenverein${dav0.updated ? ', Stand ' + esc(dav0.updated) : ''}. <a href="https://www.alpenverein.de/bergwetter">Ganzer Bericht</a> · <a href="https://www.srf.ch/meteo">SRF Meteo</a> · <a href="https://www.meteoschweiz.admin.ch/#tab=forecast-map">MeteoSchweiz</a></p>`;
+  $('#davPanel').innerHTML = h;
+  // SLF panel: bulletin of best visible tour's region
+  const b = top && top.av.b;
+  let s = `<h3>SLF: ${esc(top ? (top.t.regionName || '') : '')}</h3>`;
+  if (b) {
+    const ws = b.wx.length ? b.wx[b.wx.length - 1] : null;
+    if (b.wxf) s += `<p>${esc(b.wxf.replace(/(\d{2}\.\d{2}\. \d{2}:\d{2} – \d{2}\.\d{2}\. \d{2}:\d{2}) /, 'Prognose $1: ').replace(/ (?=(Maximale|Neuschnee|Windgeschwindigkeit|Windrichtung))/g, ' · '))}</p>`;
+    if (b.snow) s += `<p>${esc(b.snow.slice(0, 600))}${b.snow.length > 600 ? ' …' : ''}</p>`;
+    if (ws && ws.wind != null) s += `<p class="note">Wind laut SLF ${ws.wind} km/h aus ${esc(ASP[ws.dir] || ws.dir || '–')}${ws.ns2500 != null ? `, Neuschnee 24 h: ${ws.ns2500} cm auf 2500 m` : ''}.</p>`;
+  } else s += '<p>Keine Bulletindaten.</p>';
+  s += `<p class="note">Bulletin publiziert ${esc(new Date(C.slf.pub).toLocaleString('de-CH', {timeZone:'Europe/Zurich', dateStyle:'short', timeStyle:'short'}))}, nächste Ausgabe ${esc(new Date(C.slf.next).toLocaleString('de-CH', {timeZone:'Europe/Zurich', dateStyle:'short', timeStyle:'short'}))}. <a href="https://www.slf.ch/de/">SLF</a></p>`;
+  $('#slfPanel').innerHTML = s;
+  $('#wxLead').textContent = `Wind in der freien Atmosphäre, Nullgradgrenze und Neuschnee am ${dlab(day)} für die Region der besten Tour. ` + (C.wx.live
+    ? 'Die Winde auf den Tourenkarten stammen aus dem MeteoSchweiz-Modell ICON-CH2 (via Open-Meteo), ergänzt um den Höhenwind auf Gipfelhöhe.'
+    : 'Die Winde auf den Tourenkarten stammen von den MeteoSchweiz-Punkten nahe den Gipfeln.');
+}
+
+/* ---------- Live-Daten (nur in der Android-App) ---------- */
+const txt = s => { const d = new DOMParser().parseFromString(String(s || '').replace(/<br\s*\/?>/g, ' '), 'text/html'); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); };
+async function getJ(url) { const r = await fetch(url); if (!r.ok) throw new Error(url.split('/')[2] + ' ' + r.status); return r.json(); }
+/* Quellen ohne CORS (SLF-Messnetz, DAV) nur in der Android-App: nativer HTTP-Aufruf (Capacitor) */
+async function nativeGet(url, json) {
+  const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+  if (!H) { const r = await fetch(url); if (!r.ok) throw new Error(url.split('/')[2] + ' ' + r.status); return json ? r.json() : r.text(); }
+  const r = await H.get({url, headers:{'Accept':json ? 'application/json' : 'text/html'}, responseType:'text'});
+  if (r.status < 200 || r.status >= 300) throw new Error(url.split('/')[2] + ' ' + r.status);
+  const d = r.data;
+  if (!json) return typeof d === 'string' ? d : JSON.stringify(d);
+  return typeof d === 'string' ? JSON.parse(d) : d;
+}
+async function liveSLF() {
+  const raw = await getJ('https://aws.slf.ch/api/bulletin/caaml/de/json');
+  const LV = {low:1, moderate:2, considerable:3, high:4, very_high:5}, SUB = {minus:-1, neutral:0, plus:1};
+  const need = new Set(T.map(t => t.region));
+  const regions = {}, bulletins = {}; let pub = null, valid = null, next = null;
+  raw.bulletins.forEach((b, i) => {
+    const ratings = (b.dangerRatings || []).map(r => ({v:LV[r.mainValue] ?? null, s:SUB[r.customData?.CH?.subdivision] ?? 0, raw:r.mainValue,
+      lo:r.elevation?.lowerBound ?? null, hi:r.elevation?.upperBound ?? null, p:r.validTimePeriod}));
+    const vmax = Math.max(0, ...ratings.map(x => (x.v || 0) * 3 + x.s));
+    const bid = String(i);
+    for (const r of b.regions) regions[r.regionID] = [bid, vmax];
+    pub = pub || b.publicationTime; valid = valid || b.validTime; next = next || b.nextUpdate;
+    if (!b.regions.some(r => need.has(r.regionID))) return;
+    const pr = (b.avalancheProblems || []).map(p => ({t:p.problemType, lo:p.elevation?.lowerBound ?? null, hi:p.elevation?.upperBound ?? null,
+      asp:p.aspects || [], p:p.validTimePeriod, v:LV[p.dangerRatingValue] ?? null, s:SUB[p.customData?.CH?.subdivision] ?? 0,
+      core:txt(p.customData?.CH?.coreZoneText), txt:txt(p.comment)}));
+    const wx = (b.customData?.CH?.weather || []).map(w => { const ns = {}; (w.newSnow || []).forEach(n => ns[n.elevationM] = n.snowCm);
+      return {end:w.period?.end, wind:w.wind?.speedKmh ?? null, dir:w.wind?.direction ?? null, ns1500:ns[1500] ?? null, ns2500:ns[2500] ?? null}; });
+    bulletins[bid] = {r:ratings, pr, snow:txt(b.snowpackStructure?.comment).slice(0, 900), wxf:txt(b.weatherForecast?.comment), wx,
+      tend:(b.tendency || []).map(x => ({t:x.tendencyType ?? null, txt:txt(x.comment)})), regions:b.regions.map(r => r.name).slice(0, 6), nregions:b.regions.length};
+  });
+  if (Object.keys(regions).length < 100 || !valid) throw new Error('SLF unvollständig');
+  return {pub, valid, next, regions, bulletins};
+}
+const WX_LIVE_MAX = 120, WX_LIVE = new Set();
+let WX_AT = 0, wxTimer = null;
+/* Nach Standortwechsel: fehlen bei den obersten Touren Live-Wetterpunkte, diese nachladen (höchstens 1× pro Minute) */
+function wxTopUp() {
+  if (!LIVE_OK || !C.wx || !C.wx.live || LIVE.state === 'loading') return;
+  const top = RES.filter(r => !r.hidden).slice(0, 30).flatMap(r => [r.t.wx, r.t.rx]).filter(p => p && !WX_LIVE.has(String(p.id)));
+  if (top.length < 3) return;
+  const wait = WX_AT + 65e3 - Date.now();
+  clearTimeout(wxTimer);
+  if (wait > 0) { wxTimer = setTimeout(wxTopUp, wait); return; }
+  liveWx().then(wx => { C = {...C, wx}; try { localStorage.setItem(LIVE_KEY, JSON.stringify(C)); } catch(e) {} update(); }).catch(() => {});
+}
+async function liveWx() {
+  const V = 'temperature_2m,precipitation,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m,sunshine_duration,freezing_level_height,cloud_cover_low,wind_speed_700hPa,wind_direction_700hPa,wind_speed_850hPa,wind_speed_600hPa';
+  // Open-Meteo erlaubt rund 600 Punkt-Abfragen pro Minute (13 Werte × 2 Modelle zählen ~2.6-fach) → nur die relevanten
+  // Wetterpunkte live holen: Favoriten, dann die aktuelle Rangliste (passende Touren zuerst). Der Rest bleibt aus dem Datenupdate.
+  const PO = [], seen = new Set();
+  const add = p => { if (p && !seen.has(p.id) && PO.length < WX_LIVE_MAX) { seen.add(p.id); PO.push(p); } };
+  const ord = RES.filter(r => S.fav.includes(r.t.id)).concat(RES.filter(r => !r.hidden), RES).map(r => r.t);
+  for (const t of ord.length ? ord : T) { add(t.wx); add(t.rx); if (PO.length >= WX_LIVE_MAX) break; }
+  let arr = [];
+  for (let k = 0; k < PO.length; k += 60) {   // höchstens 60 Punkte pro Anfrage (URL-Länge)
+    const part = PO.slice(k, k + 60);
+    const q = new URLSearchParams({latitude:part.map(p => p.la).join(','), longitude:part.map(p => p.lo).join(','), elevation:part.map(p => p.h).join(','),
+      hourly:V, models:'meteoswiss_icon_ch2,best_match', timezone:'Europe/Zurich', forecast_days:'4'});
+    const a = await getJ('https://api.open-meteo.com/v1/forecast?' + q);
+    arr = arr.concat(Array.isArray(a) ? a : [a]);
+  }
+  const points = {};
+  arr.forEach((loc, i) => {
+    const t = PO[i], h = loc.hourly; if (!t || !h) return;
+    const g = (k, j) => { for (const suf of ['_meteoswiss_icon_ch2', '_best_match', '']) { const a = h[k + suf]; if (a && a[j] != null) return a[j]; } return null; };
+    const f = clamp((t.h - 1500) / 1500, 0, 1);
+    const byDay = {};
+    h.time.forEach((ts, j) => { (byDay[ts.slice(0, 10)] ||= {})[+ts.slice(11, 13)] = j; });
+    const days = {};
+    for (const [d, ix] of Object.entries(byDay)) {
+      const at = hh => ix[hh];
+      const hour = hh => { const j = at(hh); if (j == null) return null;
+        const w10 = g('wind_speed_10m', j), w85 = g('wind_speed_850hPa', j), w70 = g('wind_speed_700hPa', j);
+        const wel = (w85 != null && w70 != null) ? w85 + f * (w70 - w85) : null;
+        const w = w10 ?? 0, gu = Math.max(g('wind_gusts_10m', j) ?? 0, w);
+        const dir = g('wind_direction_10m', j);
+        return {w, gu, dir, tp:g('temperature_2m', j), pr:g('precipitation', j) ?? 0, sun:(g('sunshine_duration', j) ?? 0) / 60, fl:g('freezing_level_height', j),
+          low:(g('cloud_cover_low', j) ?? 0) / 100, pp:g('precipitation_probability', j)}; };
+      const win = []; for (let hh = 8; hh < 15; hh++) { const x = hour(hh); if (x) win.push(x); }
+      if (win.length < 5) continue;
+      const all = []; for (let hh = 0; hh < 24; hh++) { const x = hour(hh); if (x) all.push([hh, x]); }
+      const wmax = Math.max(...win.map(x => x.w)), iw = win.findIndex(x => x.w === wmax);
+      const h12 = hour(12), h9 = hour(9);
+      const fls = all.map(([, x]) => x.fl).filter(v => v != null);
+      const pps = all.filter(([hh]) => hh >= 9 && hh <= 17).map(([, x]) => x.pp).filter(v => v != null);
+      const r1 = v => Math.round(v * 10) / 10;
+      days[d] = {wind:Math.round(wmax), windAvg:Math.round(win.reduce((a, x) => a + x.w, 0) / win.length), gust:Math.round(Math.max(...win.map(x => x.gu))),
+        dir:win[iw].dir != null ? Math.round(win[iw].dir) : null, t9:h9 && h9.tp != null ? r1(h9.tp) : null,
+        tmax:r1(Math.max(...win.map(x => x.tp ?? -99))), tmin:r1(Math.min(...all.filter(([hh]) => hh < 10).map(([, x]) => x.tp ?? 99))),
+        pr:r1(win.reduce((a, x) => a + x.pr, 0)), prNight:r1(all.filter(([hh]) => hh < 8).reduce((a, [, x]) => a + x.pr, 0)),
+        prDay:r1(all.reduce((a, [, x]) => a + x.pr, 0)), pp:pps.length ? Math.round(Math.max(...pps)) : null,
+        sun:r1(win.reduce((a, x) => a + x.sun, 0) / 60), low:Math.round(win.reduce((a, x) => a + x.low, 0) / win.length * 100) / 100,
+        fl:h12 && h12.fl != null ? Math.round(h12.fl) : null, flMin:fls.length ? Math.round(Math.min(...fls)) : null,
+        hr:Array.from({length:12}, (_, k) => { const hh = k + 6, x = hour(hh); return x ? [hh, r1(x.w), r1(x.gu), x.dir, x.tp, x.pr, Math.round(x.sun)] : [hh, null, null, null, null, null, null]; }),
+        fa:Array.from({length:12}, (_, k) => { const hh = k + 6, j = at(hh); return j == null ? [hh, null, null, null, null] : [hh, g('wind_speed_850hPa', j), g('wind_speed_700hPa', j), g('wind_speed_600hPa', j), g('wind_direction_700hPa', j)]; })};
+    }
+    points[t.id] = days;
+  });
+  if (Object.keys(points).length < PO.length * 0.8) throw new Error('Wetter unvollständig');
+  WX_AT = Date.now(); Object.keys(points).forEach(k => WX_LIVE.add(k));
+  return {run:new Date().toISOString(), src:'MeteoSchweiz ICON-CH2 via Open-Meteo', live:true, points:{...(C.wx && C.wx.points), ...points}};
+}
+function extractJSON(s, i) {
+  let depth = 0, inStr = false, e = false;
+  for (let j = i; j < s.length; j++) {
+    const c = s[j];
+    if (inStr) { if (e) e = false; else if (c === '\\') e = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true; else if (c === '{') depth++; else if (c === '}') { if (--depth === 0) return JSON.parse(s.slice(i, j + 1)); }
+  }
+  throw new Error('json');
+}
+const DAV_IDS = ['600028', '600026', '600034', '600038'];
+async function liveDAV() {
+  const s = await nativeGet('https://www.alpenverein.de/bergwetter', false), dav = {regions:{}};
+  for (const id of DAV_IDS) {
+    const i = s.indexOf(`{"id":${id},`); if (i < 0) continue;
+    try {
+      const obj = extractJSON(s, i), days = {};
+      for (const [d, entries] of Object.entries(obj.text_forecasts || {}).sort()) {
+        const e = entries[id] || Object.values(entries)[0] || {};
+        const blocks = {}; for (const [k, v] of Object.entries(e.data || {})) if (/^\d+-\d+$/.test(k)) blocks[k] = v;
+        days[`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`] = {title:e.title || null, text:txt(String(e.text || '').split('<span class="created"')[0]), blocks};
+      }
+      dav.regions[id] = {name:obj.name, days};
+    } catch(e) {}
+  }
+  if (dav.regions['600028']) { dav.region = dav.regions['600028'].name; dav.days = dav.regions['600028'].days; }
+  dav.westalpen = {};
+  for (const m of s.matchAll(/"(\d{8})":\{"westalpen":/g)) {
+    try { const o = extractJSON(s, m.index + m[0].length); const d = m[1];
+      dav.westalpen[`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`] = {title:o.title, text:txt(String(o.text || '').split('Letzte Aktualisierung')[0].replace(/\n/g, ' '))}; } catch(e) {}
+  }
+  const um = s.match(/Letzte Aktualisierung durch den Wetterdienst der GeoSphere Austria[^<"]*?(\d{2}\.\d{2}\.\d{4} um [\d:]+)/);
+  dav.updated = um ? um[1] : null;
+  if (!Object.keys(dav.regions).length) throw new Error('DAV leer');
+  return dav;
+}
+async function liveSnow() {
+  const [im, ims, sp, sps] = await Promise.all(['imis/stations', 'imis/measurements', 'study-plot/stations', 'study-plot/measurements']
+    .map(p => nativeGet('https://measurement-api.slf.ch/public/api/' + p, true)));
+  const st = [], meta = new Map(im.filter(x => x.type === 'SNOW_FLAT').map(x => [x.code, x])), last = new Map();
+  for (const m of ims) { if (m.HS == null || !meta.has(m.station_code)) continue; const l = last.get(m.station_code); if (!l || m.measure_date > l.measure_date) last.set(m.station_code, m); }
+  for (const [c, m] of last) { const x = meta.get(c); st.push([x.label, x.lat, x.lon, Math.round(x.elevation), Math.max(0, Math.round(m.HS)), 'SLF IMIS', m.measure_date]); }
+  const sm = new Map(sp.map(x => [x.code, x]));
+  for (const m of sps) { const x = sm.get(m.station_code); if (x && m.HS != null) st.push([x.label, x.lat, x.lon, Math.round(x.elevation), Math.max(0, Math.round(m.HS)), 'SLF Beobachter', m.measure_date]); }
+  if (st.length < 80) throw new Error('Schnee unvollständig');
+  const ms = ((C.snow && C.snow.st) || []).filter(x => x[5] === 'MeteoSchweiz' && !st.some(y => Math.abs(x[1] - y[1]) < 0.01 && Math.abs(x[2] - y[2]) < 0.014 && Math.abs(x[3] - y[3]) < 120));
+  return {cols:(C.snow && C.snow.cols) || [], st:st.concat(ms)};
+}
+/* SLF-Schneekarten live (App): kodierte Bilder, Rot = Wert, Grün = Bedeckung, Blau = Daten vorhanden */
+const SNOWMAP_EXT = [657513.6683559603, 5746674.49526227, 1175494.3706083947, 6075834.645954704];
+function loadMapImage(url) {
+  return new Promise((res, rej) => {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+      try { res({d:x.getImageData(0, 0, c.width, c.height), W:c.width, H:c.height}); } catch(e) { rej(e); } };
+    im.onerror = () => rej(new Error('Schneekarte')); im.src = url;
+  });
+}
+async function liveSnowmap() {
+  const base = 'https://snow-maps-hs.slf.ch/public';
+  const sc = async k => { const s = (await getJ(`${base}/${k}/map/colorscale`)).steps; return [s[0].start, s[s.length - 1].start]; };
+  const [hsSc, hnSc] = await Promise.all([sc('hs'), sc('hn')]);
+  const hs = await loadMapImage(`${base}/hs/map/HS1D-v2/current/encoded`);
+  const today = zd(new Date()), yest = zd(new Date(Date.now() - 864e5));
+  const hn = {};
+  for (const k of ['HN1D', 'HN2D', 'HN3D']) {
+    try { hn[k] = await loadMapImage(`${base}/hn/map/${k}/${today}/encoded`); }
+    catch(e) { try { hn[k] = await loadMapImage(`${base}/hn/map/${k}/${yest}/encoded`); } catch(e2) {} }
+  }
+  const merc = (la, lo) => [lo * 20037508.34 / 180, Math.log(Math.tan((90 + la) * Math.PI / 360)) * 6378137];
+  const smp = (m, sc, la, lo) => {
+    const [x, y] = merc(la, lo), e = SNOWMAP_EXT, u = (x - e[0]) / (e[2] - e[0]), v = (e[3] - y) / (e[3] - e[1]);
+    if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+    const i = (Math.min(m.H - 1, Math.floor(v * m.H)) * m.W + Math.min(m.W - 1, Math.floor(u * m.W))) * 4, p = m.d.data;
+    if (p[i + 2] < 128) return [0, 0];
+    return [p[i] > 0 ? sc[0] + p[i] / 255 * (sc[1] - sc[0]) : 0, p[i + 1] / 255];
+  };
+  const dens = ln => { const out = []; for (let k = 0; k + 1 < ln.length; k++) { const [a1, o1] = ln[k], [a2, o2] = ln[k + 1], n = Math.max(1, Math.floor(Math.hypot(a2 - a1, (o2 - o1) * 0.69) / 0.0015)); for (let i = 0; i < n; i++) out.push([a1 + (a2 - a1) * i / n, o1 + (o2 - o1) * i / n]); } if (ln.length) out.push(ln[ln.length - 1]); return out; };
+  try { await loadLines(); } catch(e) {}
+  const tours = {};
+  for (const t of T) {
+    const ln = lineOf(t);
+    const pts = ln ? dens(ln) : [t.startLL, t.summit];
+    const v = pts.map(([la, lo]) => smp(hs, hsSc, la, lo)).filter(Boolean); if (!v.length) continue;
+    const vals = v.map(x => x[0]), s0 = smp(hs, hsSc, ...t.startLL) || [0, 0], s1 = smp(hs, hsSc, ...t.summit) || [0, 0];
+    const hnv = ['HN1D', 'HN2D', 'HN3D'].map(k => { if (!hn[k]) return null; const a = pts.map(([la, lo]) => smp(hn[k], hnSc, la, lo)).filter(Boolean).map(x => x[0]); return a.length ? Math.round(Math.max(...a)) : null; });
+    tours[t.id] = [Math.round(s0[0]), Math.round(s1[0]), Math.round(Math.min(...vals)), Math.round(vals.reduce((a, b) => a + b, 0) / vals.length), Math.round(Math.max(...vals)),
+      Math.round(100 * v.reduce((a, x) => a + x[1], 0) / v.length), ...hnv];
+  }
+  if (Object.keys(tours).length < T.length * 0.8) throw new Error('Schneekarte unvollständig');
+  return {cols:['start', 'top', 'min', 'mean', 'max', 'covPct', 'hn1', 'hn2', 'hn3'], hsValid:(C.snowmap && C.snowmap.hsValid) || null, hnValid:new Date().toISOString(), tours, live:true, v:2};
+}
+async function refreshLive() {
+  if (LIVE.state === 'loading') return;
+  LIVE.state = 'loading'; status();
+  const skip = Promise.resolve(null);   // im Browser (PWA) blockiert CORS diese Quellen; sie kommen aus dem Datenupdate (2× täglich)
+  const [a, b, c, d, e] = await Promise.allSettled([liveSLF(), liveWx(), NATIVE ? liveDAV() : skip, NATIVE ? liveSnow() : skip, liveSnowmap()]);
+  const errs = [];
+  const next = {...C};
+  if (a.status === 'fulfilled') next.slf = a.value; else errs.push('Lawinenbulletin');
+  if (b.status === 'fulfilled') next.wx = b.value; else errs.push('Wetter');
+  if (c.status === 'fulfilled' && c.value) next.dav = c.value;
+  if (d.status === 'fulfilled') { if (d.value) next.snow = d.value; } else errs.push('Schneehöhen');
+  if (e.status === 'fulfilled') next.snowmap = e.value; else errs.push('Schneekarte');
+  SNOWFIT.clear();
+  if (errs.length < 4) {
+    next.generated = new Date().toISOString(); C = next; LIVE = {state:errs.length ? 'err' : 'ok', at:new Date(), msg:errs.join(', ')};
+    try { localStorage.setItem(LIVE_KEY, JSON.stringify(C)); } catch(e) {}
+  } else LIVE = {state:'err', at:LIVE.at, msg:errs.join(', ')};
+  const keep = DAYS[S.day]; setupDays(); const k = DAYS.indexOf(keep); if (k >= 0) S.day = k;
+  drawSegs(); update();
+}
+const corrMin = (sec, m) => { if (sec == null) return null; const v = sec ? (m / 1000) / (sec / 3600) : 0; const f = v <= 60 ? 1 : Math.max(0.82, 1 - 0.18 * (v - 60) / 25); return sec * f / 60; };
+/* Live-Fahrzeiten ab einem Punkt (OSRM) mit Umfahrung wintergesperrter Pässe und Autoverlad (Netz aus places.json) */
+const dec2 = (s, j) => { const a = s[2 * j], b = s[2 * j + 1]; return a === '_' && b === '_' ? null : (A64.indexOf(a) * 64 + A64.indexOf(b)) / 10; };
+async function liveTravel(la, lo) {
+  const N = P.net, nD = P.dests.length, nK = N.K.length, nP = N.P.length, INF = 1e9;
+  const tgt = P.dests.concat(N.K.map(k => [k[0], k[1]]), N.P.map(p => [p[0], p[1]]));
+  const dur = new Array(tgt.length).fill(null), dis = new Array(tgt.length).fill(null);
+  for (let j = 0; j < tgt.length; j += 240) {
+    const part = tgt.slice(j, j + 240);
+    const coords = [[la, lo], ...part].map(p => (+p[1]).toFixed(5) + ',' + (+p[0]).toFixed(5)).join(';');
+    const d = await getJ(`https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&destinations=${part.map((_, i) => i + 1).join(';')}&annotations=duration,distance`);
+    if (d.code !== 'Ok') throw new Error('Routing');
+    d.durations[0].forEach((v, i) => { dur[j + i] = v; dis[j + i] = d.distances[0][i]; });
+  }
+  // Weg über einen gesperrten Pass p, wenn t(o,p) + t(p,Ziel) ≈ t(o,Ziel)
+  const crosses = (j, viaP) => { const t = dur[j]; if (t == null) return false;
+    for (let p = 0; p < nP; p++) { const a = dur[nD + nK + p], b = viaP(p); if (a != null && b != null && a > 60 && b > 60 && a + b - t < N.tol) return true; }
+    return false; };
+  const valid = (j, viaP) => dur[j] == null || crosses(j, viaP) ? INF : corrMin(dur[j], dis[j]);
+  const vk = N.K.map((_, k) => valid(nD + k, p => N.pk[p][k]));
+  const best = N.K.map((_, b) => { let m = INF; for (let a = 0; a < nK; a++) { const kk = N.kk[a][b]; if (kk != null && vk[a] + kk < m) m = vk[a] + kk; } return m; });
+  const out = [];
+  for (let j = 0; j < nD; j++) {
+    const direct = valid(j, p => { const v = dec2(N.pd[p], j); return v == null ? null : v * 60; });
+    let alt = INF; for (let b = 0; b < nK; b++) { if (best[b] >= INF) continue; const kd = dec2(N.kd[b], j); if (kd != null && best[b] + kd < alt) alt = best[b] + kd; }
+    const m = Math.min(direct, alt); out.push(m >= INF ? null : Math.round(m));
+  }
+  if (out.filter(v => v != null).length < nD * 0.5) throw new Error('Routing unvollständig');
+  return out;
+}
+/* Live-Fahrzeiten für den gewählten Ort (App/Web-App), pro Ort 7 Tage gespeichert */
+const TT_KEY = 'skitourenplaner.travel.v2';
+async function liveTravelFor(o) {
+  if (!LIVE_OK || !o || o.tm || !P.net) return;
+  let cache = {};
+  try { cache = JSON.parse(localStorage.getItem(TT_KEY) || '{}') || {}; } catch(e) {}
+  const ck = `${o.n}|${o.la}|${o.lo}|${P.dests.length}`, hit = cache[ck];
+  if (hit && Date.now() - hit.at < 7 * 864e5 && Array.isArray(hit.tm) && hit.tm.length === P.dests.length) { o.tm = hit.tm; if (curOrigin() === o) { update(); wxTopUp(); } return; }
+  try {
+    const tm = await liveTravel(o.n === GPS_NAME ? Math.round(o.la * 100) / 100 : o.la, o.n === GPS_NAME ? Math.round(o.lo * 100) / 100 : o.lo);   // GPS gerundet (~1 km), genauer Standort verlässt das Gerät nicht
+    o.tm = tm;
+    cache[ck] = {at:Date.now(), tm};
+    const keys = Object.keys(cache).sort((a, b) => cache[b].at - cache[a].at).slice(0, 6);
+    try { localStorage.setItem(TT_KEY, JSON.stringify(Object.fromEntries(keys.map(k => [k, cache[k]])))); } catch(e) {}
+    if (curOrigin() === o) { update(); wxTopUp(); }
+  } catch(e) { /* Matrix der Ortsgruppe bleibt */ }
+}
+function nearestOrigin(la, lo) {
+  let best = null, bd = 1e9;
+  for (const o of P.origins) { if (o.n === GPS_NAME) continue; const dd = (o.la - la) ** 2 + ((o.lo - lo) * 0.69) ** 2; if (dd < bd) { bd = dd; best = o; } }
+  return best;
+}
+function addGpsOrigin(g, tm) {
+  const near = nearestOrigin(g.la, g.lo);
+  const o = {n:GPS_NAME, z:'GPS', la:g.la, lo:g.lo, c:near ? near.c : null, near:near ? near.n : null, tm:tm || null};
+  P.byName.set(o.n, o); return o;
+}
+function setupNative() {
+  const b = $('#gps'); b.hidden = !navigator.geolocation;
+  b.onclick = () => {
+    if (!navigator.geolocation) return;
+    b.disabled = true; b.textContent = 'Sucht …';
+    navigator.geolocation.getCurrentPosition(async pos => {
+      const g = {la:+pos.coords.latitude.toFixed(5), lo:+pos.coords.longitude.toFixed(5), at:Date.now()};
+      const o = addGpsOrigin(g, null);
+      S.gps = g; S.loc = o.n; $('#loc').value = locLabel(); save(); update();
+      await liveTravelFor(o);
+      b.disabled = false; b.textContent = 'GPS';
+    }, err => {
+      b.disabled = false; b.textContent = 'GPS';
+      $('#hiddenNote').textContent = 'Standort nicht verfügbar: ' + (err.code === 1 ? 'Berechtigung verweigert.' : 'kein GPS-Signal.') + ' Ort bitte von Hand eingeben.';
+    }, {enableHighAccuracy:false, timeout:15000, maximumAge:600000});
+  };
+}
+
+
+/* ---------- 3D-Gelände (App und Web-App): MapLibre GL, swisstopo-Karten, Höhenmodell Terrarium ---------- */
+const ML_VER = '4.7.1';
+let mlP = null, ML = null, ML_T = null;
+const loadML = () => window.maplibregl ? Promise.resolve() : (mlP ||= new Promise((res, rej) => {
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://unpkg.com/maplibre-gl@${ML_VER}/dist/maplibre-gl.css`; document.head.appendChild(l);
+  const sc = document.createElement('script'); sc.src = `https://unpkg.com/maplibre-gl@${ML_VER}/dist/maplibre-gl.js`;
+  sc.onload = () => res(); sc.onerror = () => { mlP = null; rej(new Error('MapLibre')); }; document.head.appendChild(sc);
+}));
+const WMTS = (layer, ext) => `https://wmts.geo.admin.ch/1.0.0/${layer}/default/current/3857/{z}/{x}/{y}.${ext}`;
+const BASES = [['winter', 'Winterkarte'], ['photo', 'Luftbild'], ['summer', 'Landeskarte']];
+const SLC3 = ['#0b3a7e', '#f2e50a', '#f46f24', '#de055b', '#c889bb', '#5a5a5a'];
+function style3d() {
+  const ras = (layer, ext, mz) => ({type:'raster', tiles:[WMTS(layer, ext)], tileSize:256, maxzoom:mz, attribution:'© <a href="https://www.swisstopo.admin.ch/">swisstopo</a>'});
+  return {version:8,
+    sources:{winter:ras('ch.swisstopo.pixelkarte-farbe-winter', 'jpeg', 18), summer:ras('ch.swisstopo.pixelkarte-farbe', 'jpeg', 18), photo:ras('ch.swisstopo.swissimage', 'jpeg', 19),
+      slope:ras('ch.swisstopo.hangneigung-ueber_30', 'png', 17), ski:ras('ch.swisstopo-karto.skitouren', 'png', 17),
+      wild:ras('ch.bafu.wrz-wildruhezonen_portal', 'png', 17), wild2:ras('ch.bafu.bundesinventare-jagdbanngebiete', 'png', 17),
+      dem:{type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:14,
+        attribution:'Höhen: <a href="https://github.com/tilezen/joerd">Mapzen Terrain Tiles</a>'},
+      route:{type:'geojson', data:{type:'FeatureCollection', features:[]}}},
+    layers:[{id:'bg', type:'background', paint:{'background-color':'#dfe6ee'}},
+      ...BASES.map(([k]) => ({id:'b_' + k, type:'raster', source:k, layout:{visibility:k === S.base3d ? 'visible' : 'none'}})),
+      {id:'slope', type:'raster', source:'slope', paint:{'raster-opacity':0.45}, layout:{visibility:S.lay3d.slope ? 'visible' : 'none'}},
+      {id:'wild2', type:'raster', source:'wild2', paint:{'raster-opacity':0.35}, layout:{visibility:S.lay3d.wild ? 'visible' : 'none'}},
+      {id:'wild', type:'raster', source:'wild', paint:{'raster-opacity':0.7}, layout:{visibility:S.lay3d.wild ? 'visible' : 'none'}},
+      {id:'ski', type:'raster', source:'ski', paint:{'raster-opacity':0.85}, layout:{visibility:S.lay3d.ski ? 'visible' : 'none'}},
+      {id:'route-c', type:'line', source:'route', layout:{'line-cap':'round', 'line-join':'round'}, paint:{'line-color':'#ffffff', 'line-width':8}},
+      {id:'route', type:'line', source:'route', layout:{'line-cap':'round', 'line-join':'round'}, paint:{'line-color':['get', 'col'], 'line-width':4.5}}],
+    terrain:{source:'dem', exaggeration:1.2},
+    sky:{'sky-color':'#9ec3ea', 'horizon-color':'#e6eef6', 'fog-color':'#e6eef6', 'sky-horizon-blend':0.6, 'horizon-fog-blend':0.7, 'fog-ground-blend':0.85, 'atmosphere-blend':0.6}};
+}
+/* Route in Abschnitte gleicher Steilheit (Profil) zerlegt, für die Einfärbung */
+function routeFeatures(t, ln) {
+  const pr = LINES && LINES[t.id] && LINES[t.id].pr, cls = pr && pr.c ? pr.c : '';
+  const d = [0]; for (let i = 1; i < ln.length; i++) d.push(d[i - 1] + kmD(ln[i - 1][0], ln[i - 1][1], ln[i][0], ln[i][1]));
+  const L = d[d.length - 1] || 1, n = cls.length || 1, feats = [];
+  let seg = [[ln[0][1], ln[0][0]]], cur = +(cls[0] || 0);
+  for (let i = 1; i < ln.length; i++) {
+    const c = +(cls[Math.min(n - 1, Math.floor(d[i] / L * n))] || 0);
+    seg.push([ln[i][1], ln[i][0]]);
+    if (c !== cur || i === ln.length - 1) { feats.push({type:'Feature', properties:{col:SLC3[cur]}, geometry:{type:'LineString', coordinates:seg}}); seg = [[ln[i][1], ln[i][0]]]; cur = c; }
+  }
+  return {type:'FeatureCollection', features:feats};
+}
+const bearing = (a, b) => { const y = (b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), x = b[0] - a[0]; return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; };
+let mk3d = [];
+function frame3d(t, ln) {
+  const pts = ln && ln.length ? ln : [t.startLL, t.summit];
+  const b = new maplibregl.LngLatBounds();
+  pts.forEach(p => b.extend([p[1], p[0]]));
+  const cam = ML.cameraForBounds(b, {padding:{top:70, bottom:70, left:40, right:40}});
+  ML.jumpTo({center:cam.center, zoom:Math.min(15, cam.zoom - 0.3), pitch:58, bearing:bearing(t.startLL, t.summit)});
+}
+function bar3d() {
+  const bar = document.querySelector('.ov3dbar'); if (!bar) return;
+  seg(bar.querySelector('.b3'), BASES.map(([k, l]) => [l, k]), S.base3d, v => { S.base3d = v; BASES.forEach(([k]) => ML.setLayoutProperty('b_' + k, 'visibility', k === v ? 'visible' : 'none')); save(); bar3d(); });
+  const el = bar.querySelector('.l3');
+  el.innerHTML = [['slope', 'Hangneigung'], ['ski', 'Skirouten'], ['wild', 'Wildruhe']].map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${!!S.lay3d[k]}">${l}</button>`).join('') + '<button type="button" data-k="reset" aria-pressed="false">Ansicht</button>';
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.k === 'reset') { frame3d(ML_T, lineOf(ML_T)); return; }
+    const k = b.dataset.k; S.lay3d[k] = !S.lay3d[k]; (k === 'wild' ? ['wild', 'wild2'] : [k]).forEach(id => ML.setLayoutProperty(id, 'visibility', S.lay3d[k] ? 'visible' : 'none')); save(); bar3d(); };
+}
+async function open3D(id) {
+  const t = T.find(x => x.id === id); if (!t) return;
+  ML_T = t;
+  const ov = $('#ov3d'), box = $('#ov3dMap');
+  $('#ov3dT').innerHTML = `${esc(t.name)}<small>${esc(t.route)} · ${t.elev} m · ${t.ascent} Hm · ${esc(t.grade)} · steilste Stelle ca. ${slopeOf(t)}°</small>`;
+  ov.hidden = false; document.body.classList.add('noscroll');
+  if (!history.state || !history.state.ov3d) history.pushState({ov3d:1}, '');
+  if (!ML) box.innerHTML = '<div class="ov3dmsg">3D-Gelände wird geladen …</div>';
+  try { await Promise.all([loadML(), loadLines()]); }
+  catch(e) { box.innerHTML = '<div class="ov3dmsg">Die 3D-Karte braucht eine Internetverbindung. Bitte später nochmals versuchen.</div>'; return; }
+  if (ML_T !== t || ov.hidden) return;
+  const ln = lineOf(t);
+  const place = () => {
+    mk3d.forEach(m => m.remove()); mk3d = [];
+    const add = (ll, html, cls) => { const el = document.createElement('div'); el.className = 'mk3d ' + cls; el.innerHTML = html;
+      mk3d.push(new maplibregl.Marker({element:el, anchor:'bottom'}).setLngLat([ll[1], ll[0]]).addTo(ML)); };
+    add(ln ? ln[ln.length - 1] : t.summit, `▲ ${esc(t.name.split(' / ')[0])} ${t.elev} m`, 'top');
+    add(ln ? ln[0] : t.startLL, `Start ${t.startElev} m`, 'st');
+    ML.getSource('route').setData(ln ? routeFeatures(t, ln) : {type:'FeatureCollection', features:[]});
+    frame3d(t, ln);
+  };
+  if (!ML) {
+    box.innerHTML = `<div class="ov3dbar"><div class="seg b3" role="group" aria-label="Grundkarte"></div><div class="seg l3" role="group" aria-label="Ebenen"></div></div>
+      <div class="ov3dleg">${[1, 2, 3, 4, 5].map(c => `<span><i style="background:${SLC3[c]}"></i>${SLN[c]}</span>`).join('')}<span>Route eingefärbt nach Steilheit</span></div>`;
+    window.__ML = ML = new maplibregl.Map({container:box, style:style3d(), maxPitch:80, attributionControl:{compact:true}, center:[t.summit[1], t.summit[0]], zoom:13});
+    ML.addControl(new maplibregl.NavigationControl({visualizePitch:true}), 'top-right');
+    ML.on('error', () => {});
+    bar3d();
+    ML.once('load', place);
+  } else { ML.resize(); bar3d(); place(); }
+}
+function close3D(fromPop) {
+  const ov = $('#ov3d'); if (ov.hidden) return;
+  ov.hidden = true; document.body.classList.remove('noscroll'); ML_T = null;
+  if (!fromPop && history.state && history.state.ov3d) history.back();
+}
+$('#ov3dX').onclick = () => close3D(false);
+/* Füllung der einfachen Regler */
+const paintRange = el => el.style.setProperty('--p', ((el.value - el.min) / ((el.max - el.min) || 1) * 100) + '%');
+const paintRanges = () => document.querySelectorAll('input[type=range]').forEach(el => { if (!el.closest('.dual')) paintRange(el); });
+document.addEventListener('input', e => { if (e.target.type === 'range' && !e.target.closest('.dual')) paintRange(e.target); });
+/* Externe Links (SAC, Skitourenguru, Quellen) immer in neuem Tab bzw. im System-Browser öffnen */
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="http"]');
+  if (a && !a.target) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+}, true);
+addEventListener('popstate', () => close3D(true));
+addEventListener('keydown', e => { if (e.key === 'Escape') close3D(false); });
+
+}
+</script>
+
+<script>
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
