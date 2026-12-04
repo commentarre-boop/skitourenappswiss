@@ -352,7 +352,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .logbtns{display:flex;gap:12px;align-items:center}
 .log .note{font-size:12px;margin:6px 0 0}
 .done{color:var(--good);font-weight:800;font-size:16px;margin-left:2px;vertical-align:middle}
-li.exp{list-style:none;padding:4px 2px}
+li.exp{list-style:none;padding:4px 2px;display:flex;flex-wrap:wrap;gap:6px 18px}
 li.exp .linkbtn{display:inline-flex;gap:6px;align-items:center}
 li.exp svg{width:16px;height:16px}
 .ov3d{position:fixed;inset:0;z-index:100;background:#0c1118;display:flex;flex-direction:column}
@@ -482,7 +482,7 @@ body.noscroll{overflow:hidden}
           <li><a href="https://www.meteoschweiz.admin.ch/#tab=forecast-map">MeteoSchweiz</a> Lokalprognosen (Open Data)</li>
           <li><a href="https://www.alpenverein.de/bergwetter">DAV Bergwetter</a>, erstellt von GeoSphere Austria</li>
           <li><a href="https://www.srf.ch/meteo">SRF Meteo</a> und <a href="https://www.skitourenguru.ch/">Skitourenguru</a> zum Gegenprüfen (keine offene Schnittstelle; jede Tour hat einen Direktlink auf ihre Position in Skitourenguru)</li>
-          <li>Touren: SAC-Skitourenkarte (swisstopo); Schnee: SLF-Schneekarten (White Risk), SLF-Messnetz und MeteoSchweiz</li>
+          <li>Touren: SAC-Skitourenkarte (swisstopo); für Gipfel ohne Routeninfo in der Karte Grad und Hm aus dem <a href="https://www.sac-cas.ch/de/huetten-und-touren/sac-tourenportal/">SAC-Tourenportal</a> (öffentliche Gipfelseiten, jede solche Tour verlinkt ihre SAC-Route), sonst Grad aus der Steilheit geschätzt („ca.“); Schnee: SLF-Schneekarten (White Risk), SLF-Messnetz und MeteoSchweiz</li>
           <li>Wildruhezonen (BAFU/Kantone) und eidg. Wildschutzgebiete via geo.admin: Hinweis, wenn eine Route hindurchführt</li>
           <li>Geodaten swisstopo (Landeskarte, SWISSIMAGE, Hangneigung ab 30°, Höhenprofil), 3D-Gelände Mapzen/AWS Terrain Tiles, Karten-Engine MapLibre, Fahrzeiten OSRM/OpenStreetMap</li>
         </ul>
@@ -514,11 +514,13 @@ if (!Array.isArray(S.fav)) S.fav = [];
 if (!['all', 'fav', 'done'].includes(S.view)) S.view = 'all';
 delete S.favOnly;
 /* Tourenbuch: {tourId: [{d:'YYYY-MM-DD', n:'Notiz'}]}, neueste zuerst; nur auf diesem Gerät */
-S.log = (() => { const o = {}, src = S.log && typeof S.log === 'object' && !Array.isArray(S.log) ? S.log : {};
-  for (const [id, a] of Object.entries(src)) { if (!Array.isArray(a)) continue;
-    const e = a.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.d)).map(x => ({d:x.d, n:String(x.n || '').slice(0, 300)})).sort((x, y) => y.d.localeCompare(x.d));
+const okId = id => typeof id === 'string' && /^[\w-]{1,40}$/.test(id) && !/^(__proto__|constructor|prototype)$/.test(id);
+function normLog(log) { const o = {}, src = log && typeof log === 'object' && !Array.isArray(log) ? log : {};
+  for (const [id, a] of Object.entries(src)) { if (!okId(id) || !Array.isArray(a)) continue;
+    const e = a.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.d)).map(x => ({d:x.d, n:String(x.n || '').slice(0, 300), ...(x.k ? {k:String(x.k).slice(0, 200)} : {})})).sort((x, y) => y.d.localeCompare(x.d));
     if (e.length) o[id] = e; }
-  return o; })();
+  return o; }
+S.log = normLog(S.log);
 S.open = new Set();   // aufgeklappte Touren (nur für diese Sitzung)
 for (const [k, lo, hi, d] of [['minH', 0, H_MAX, 0], ['maxH', 0, H_MAX, H_MAX], ['minHm', 0, HM_MAX, 0], ['maxHm', 0, HM_MAX, HM_MAX]]) if (!(S[k] >= lo && S[k] <= hi)) S[k] = d;
 if (S.minH > S.maxH) S.maxH = H_MAX; if (S.minHm > S.maxHm) S.maxHm = HM_MAX;
@@ -536,6 +538,9 @@ const wxKey = t => C.wx.byTour ? t.id : t.wx.id;
 /* Android: Hintergrundprüfung der Favoriten (www/runners/check.js, etwa alle 6 Stunden). Die App spiegelt Favoriten,
    Einstellungen und Fahrzeiten in den Speicher des Runners; ausgeschaltet prüft er nichts und lädt nichts. */
 const BR = () => NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundRunner;
+/* Speicher dauerhaft: Browser bitten, Favoriten und Tourenbuch nicht automatisch zu löschen (bei Platzmangel, Safari nach 7 Tagen) */
+const keepStore = () => { try { const st = navigator.storage; if (st && st.persist) st.persisted().then(p => p || st.persist()).catch(() => {}); } catch(e) {} };
+const favN = () => S.fav.filter(id => T.some(x => x.id === id)).length;
 const BR_LABEL = 'ch.skitouren.planer.check';
 let brT = null;
 const runnerData = () => {
@@ -635,8 +640,7 @@ Promise.all(['tours.json','places.json','map.json','conditions.json'].map(getJSO
   }
   if (S.loc === GPS_NAME && S.gps) addGpsOrigin(S.gps, null);
   if (S.loc && !P.byName.has(S.loc)) S.loc = null;
-  S.fav = S.fav.filter(id => T.some(x => x.id === id));
-  for (const id of Object.keys(S.log)) if (!T.some(x => x.id === id)) delete S.log[id];
+  // Favoriten und Tourenbuch von Touren, die in diesen Daten fehlen, bleiben gespeichert (nur nicht angezeigt)
   setupDays(); setupControls(); setupFold(); paintRanges(); update(); openFromHash();
   loadLines().catch(() => {});
   if (LIVE_OK) { setupNative(); refreshLive(); if (S.loc) liveTravelFor(P.byName.get(S.loc)); }
@@ -1217,7 +1221,7 @@ function detailsHTML(r) {
       ${t.lift ? `<dt>Bahn</dt><dd>${esc(t.lift)} – Öffnungszeiten und Saisonstart prüfen</dd><dt>Parkplatz</dt><dd>${esc(t.park)}</dd>` : ''}
       <dt>Gipfel</dt><dd>${t.elev} m, ${t.ascent} Hm${t.time ? ', ' + esc(fmtT(t.time)) + ' Aufstieg' : ''}</dd>
       <dt>Schwierigkeit</dt><dd>${t.est ? `ca. ${esc(t.grade)} (geschätzt aus der Steilheit, keine SAC-Beschreibung)` : `${esc(t.grade)} (SAC-Skitourenskala)`}</dd>
-      <dt>Exposition</dt><dd>${t.aspects.length ? t.aspects.map(a => ASP[a]).join(', ') : '–'} (aus dem Routenverlauf berechnet)</dd>
+      <dt>Exposition</dt><dd>${t.aspects.length ? t.aspects.map(a => ASP[a]).join(', ') : '–'} (${t.portal ? 'laut SAC-Tourenportal' : 'aus dem Routenverlauf berechnet'})</dd>
       <dt>Steilste Stelle</dt><dd>ca. ${slopeOf(t)}° (${t.est ? 'geschätzter Grad' : 'SAC-Grad'} ab ${t.slope}°${t.steep ? `; Hangneigungskarte entlang der Route: ${steepTxt(t)}` : ''})</dd></dl>
     </div>
     <div><h4>Höhenprofil und Steilheit</h4><div class="prof" data-prof="${t.id}">${profileHTML(t)}</div></div>
@@ -1372,7 +1376,7 @@ function logHTML(t) {
   return `<div class="log"><div class="loghead"><b>Tourenbuch</b><button class="linkbtn" type="button" data-logadd="${t.id}">✓ Als gemacht eintragen</button></div>
     ${e.length ? `<ul>${e.map((x, i) => `<li><span>✓ ${esc(dfull(x.d))}${x.n ? ' – ' + esc(x.n) : ''}</span><button class="x" type="button" data-logdel="${t.id}" data-i="${i}" aria-label="Eintrag vom ${esc(dfull(x.d))} löschen" title="Löschen">✕</button></li>`).join('')}</ul>` : ''}
     <form class="logf" data-logform="${t.id}" hidden><label>Datum<input type="date" name="d" value="${today}" max="${today}" required></label><label>Notiz<input type="text" name="n" maxlength="300" placeholder="z. B. Pulver bis 2500 m, Spur vorhanden"></label><div class="logbtns"><button class="act" type="submit">Speichern</button><button class="linkbtn" type="button" data-logcancel="${t.id}">Abbrechen</button></div></form>
-    <p class="note">Nur auf diesem Gerät gespeichert.</p></div>`;
+    <p class="note">Nur auf diesem Gerät gespeichert${shareBase() ? '; sichern mit „Sichern“ unter Favoriten oder Gemacht' : ''}.</p></div>`;
 }
 /* Sonnenauf- und -untergang (NOAA-Näherung, mathematischer Horizont, ohne Abschattung durch Gelände) */
 function sunTimes(iso, la, lo) {
@@ -1484,11 +1488,11 @@ function update() {
   RES = evaluate();
   const favs = RES.filter(r => S.fav.includes(r.t.id));
   const dones = RES.filter(r => S.log[r.t.id]);
-  if (S.view === 'fav' && !favs.length || S.view === 'done' && !dones.length) S.view = 'all';
+  if (!S.pick && (S.view === 'fav' && !favs.length || S.view === 'done' && !dones.length)) S.view = 'all';   // leer nur, wenn selbst gewählt (Wiederherstellen)
   const pvHint = isPv(DAYS[S.day]) ? `<div class="hint pvh"><b>Vorschau für ${esc(dlab(DAYS[S.day]))}:</b> Wetter noch unsicher (≈ Punkte, % = Chance auf Tourenwetter). Zum Planen gut, am Vortag nochmals prüfen.</div>` : '';
   const hint = !curOrigin() ? `<div class="hint"><b>Standort wählen</b> (Ort, PLZ${LIVE_OK ? ' oder GPS' : ''}): dann zeigt die App deine Fahrzeit zu jeder Tour.</div>` : '';
   $('#best').innerHTML = hint + pvHint + bestHTML(RES.find(r => !r.hidden));
-  seg($('#favSeg'), [['Alle', 'all'], [`★${favs.length ? ' ' + favs.length : ''}`, 'fav', '', '', 'Favoriten'], [`✓${dones.length ? ' ' + dones.length : ''}`, 'done', '', '', 'Gemacht (Tourenbuch)']], S.view, v => { S.view = v; save(); update(); });
+  seg($('#favSeg'), [['Alle', 'all'], [`★${favs.length ? ' ' + favs.length : ''}`, 'fav', '', '', 'Favoriten'], [`✓${dones.length ? ' ' + dones.length : ''}`, 'done', '', '', 'Gemacht (Tourenbuch)']], S.view, v => { S.view = v; S.pick = true; save(); update(); });
   renderList();
   status(); drawMap(); wxSection(); sumText();
 }
@@ -1520,11 +1524,17 @@ function listHTML() {
   }
   const shown = S.more || own ? vis : vis.slice(0, 12);
   const empty = own || vis.length ? '' : '<li class="empty">Keine Tour passt zu deinen Filtern.</li>';
-  const exp = LIVE_OK && S.view === 'done' && dones.length ? `<li class="exp"><button class="linkbtn" id="csvBtn" type="button">${ICONDL} Tourenbuch exportieren (CSV)</button></li>` : '';
+  const csv = LIVE_OK && S.view === 'done' && dones.length, bk = !!shareBase() && !!own, has = S.fav.length || Object.keys(S.log).length;
+  const exp = csv || bk ? `<li class="exp">${csv ? `<button class="linkbtn" id="csvBtn" type="button">${ICONDL} Tourenbuch exportieren (CSV)</button>` : ''}`
+    + (bk && has ? `<button class="linkbtn" id="bkBtn" type="button">${ICONSH} Sichern (Link für Notizen)</button>` : '')
+    + (bk ? `<button class="linkbtn" id="rsBtn" type="button">${ICONDL} Wiederherstellen</button>` : '') + '</li>' : '';
   $('#list').innerHTML = (S.view === 'fav' && !favs.length ? '<li class="empty">Noch keine Favoriten: tippe bei einer Tour auf den Stern ☆.</li>' : '')
+    + (S.view === 'done' && !dones.length ? '<li class="empty">Noch nichts eingetragen: Tour aufklappen und „Als gemacht eintragen“ antippen.</li>' : '')
     + shown.map(cardHTML).join('') + exp + empty + (vis.length > shown.length ? `<li><button class="linkbtn" id="moreBtn" type="button">Weitere ${vis.length - shown.length} Touren anzeigen</button></li>` : '');
   const mb = $('#moreBtn'); if (mb) mb.onclick = () => { S.more = true; update(); };
   const cb = $('#csvBtn'); if (cb) cb.onclick = () => saveFile('tourenbuch.csv', 'text/csv', logCsv());
+  const bb = $('#bkBtn'); if (bb) bb.onclick = shareBackup;
+  const rb = $('#rsBtn'); if (rb) rb.onclick = () => { const s = prompt('Sicherungs-Link einfügen (aus Notizen, Mail oder Chat):'); if (s && s.trim()) applyBackup(s); };
   const tooHard = RES.filter(r => r.tooHard).length, gl = RES.filter(r => r.glacier && !r.tooHard).length, far = RES.filter(r => r.far && !r.tooHard && !r.glacier).length,
     short = RES.filter(r => (r.short || r.long) && !r.far && !r.tooHard && !r.glacier).length;
   $('#listSub').textContent = S.view === 'fav' ? `${favs.length} Favoriten, aktuelle Bewertung` : S.view === 'done' ? `${dones.length} gemachte Touren, zuletzt gemachte zuerst` : `${RES.length - hid} von ${RES.length} Touren`;
@@ -1618,9 +1628,9 @@ function logCsv() {
   const c = v => /[;"\n\r]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
   const rows = [['Datum', 'Gipfel', 'Route', 'Höhe m', 'Aufstieg Hm', 'Schwierigkeit', 'Notiz', 'SAC']];
   const all = [];
-  for (const [id, es] of Object.entries(S.log)) { const t = T.find(x => x.id === id); if (t) es.forEach(e => all.push([e.d, t, e.n])); }
+  for (const [id, es] of Object.entries(S.log)) { const t = T.find(x => x.id === id); es.forEach(e => (t || e.k) && all.push([e.d, t, e.n, e.k])); }
   all.sort((a, b) => b[0].localeCompare(a[0]));
-  all.forEach(([d, t, n]) => rows.push([d, t.name, t.route, t.elev, t.ascent, t.grade, n || '', t.sac || '']));
+  all.forEach(([d, t, n, k]) => rows.push(t ? [d, t.name, t.route, t.elev, t.ascent, t.grade, n || '', t.sac || ''] : [d, k.split(' – ')[0], k.split(' – ').slice(1).join(' – '), '', '', '', n || '', '']));
   return '\ufeff' + rows.map(r => r.map(c).join(';')).join('\r\n') + '\r\n';
 }
 async function shareTour(t) {
@@ -1636,8 +1646,64 @@ async function shareTour(t) {
   try { await navigator.clipboard.writeText(text + ' ' + url); toast('Link kopiert – einfügen und senden.'); }
   catch (e) { toast(url); }
 }
-/* Geteilter Link …#t=<id>: Tour anzeigen und Details öffnen */
+/* ---------- Sicherung: Favoriten und Tourenbuch als Link. Die Daten stehen nur im #-Teil, der nie an einen Server geht ---------- */
+const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const pipeBytes = async (u8, tr) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(tr)).arrayBuffer());
+const logN = log => Object.values(log).reduce((s, a) => s + a.length, 0);
+async function backupLink() {
+  const l = {}; for (const [id, es] of Object.entries(S.log)) l[id] = es.map(e => [e.d, e.n || '', e.k || '']);
+  const raw = new TextEncoder().encode(JSON.stringify({v:1, f:S.fav, l}));
+  let code = 'j' + b64u(raw);   // j: JSON, z: gepackt (deflate)
+  try { if (typeof CompressionStream === 'function') code = 'z' + b64u(await pipeBytes(raw, new CompressionStream('deflate-raw'))); } catch (e) {}
+  return shareBase() + '#sicherung=' + code;
+}
+async function readBackup(txt) {
+  const m = /sicherung=([zj])([\w-]+)/.exec(String(txt || '')); if (!m) return null;
+  try {
+    let u8 = unb64u(m[2]);
+    if (m[1] === 'z') u8 = await pipeBytes(u8, new DecompressionStream('deflate-raw'));
+    const o = JSON.parse(new TextDecoder().decode(u8));
+    if (!o || o.v !== 1 || !Array.isArray(o.f) || !o.l || typeof o.l !== 'object') return null;
+    const l = {}; for (const [id, a] of Object.entries(o.l)) if (okId(id) && Array.isArray(a)) l[id] = a.filter(Array.isArray).map(([d, n, k]) => ({d, n, k}));
+    return {f:[...new Set(o.f.filter(okId))], l:normLog(l)};
+  } catch (e) { return null; }
+}
+async function shareBackup() {
+  const url = await backupLink(), title = 'Skitouren-Planer: Sicherung';
+  const text = `Skitouren-Planer: Sicherung vom ${dfull(zd(new Date()))} (${S.fav.length} Favoriten, ${logN(S.log)} Tourenbuch-Einträge). Link öffnen oder in der App unter Favoriten › Wiederherstellen einfügen.`;
+  const N = NSHARE();
+  try {
+    if (N) { await N.share({title, text:text + '\n' + url}); return; }
+    if (navigator.share) { await navigator.share({title, text, url}); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text + '\n' + url); toast('Sicherungs-Link kopiert – z. B. in Notizen einfügen.'); }
+  catch (e) { prompt('Sicherungs-Link zum Kopieren:', url); }
+}
+async function applyBackup(txt) {
+  const b = await readBackup(txt);
+  if (!b) { toast('Kein gültiger Sicherungs-Link.'); return false; }
+  const key = e => e.d + '\u0001' + (e.n || ''), tot = b.f.length, te = logN(b.l);
+  const nf = b.f.filter(id => !S.fav.includes(id)).length;
+  const ne = Object.entries(b.l).reduce((s, [id, es]) => { const h = new Set((S.log[id] || []).map(key)); return s + es.filter(e => !h.has(key(e))).length; }, 0);
+  if (!nf && !ne) { toast(`Sicherung ist schon übernommen (${tot} Favoriten, ${te} Einträge).`); return true; }
+  if (!confirm(`Sicherung übernehmen: ${tot} Favoriten und ${te} Tourenbuch-Einträge? Was schon gespeichert ist, bleibt erhalten.`)) return false;
+  for (const id of b.f) if (!S.fav.includes(id)) S.fav.push(id);
+  for (const [id, es] of Object.entries(b.l)) {
+    const cur = S.log[id] || [], h = new Set(cur.map(key));
+    for (const e of es) if (!h.has(key(e))) { cur.push(e); h.add(key(e)); }
+    cur.sort((x, y) => y.d.localeCompare(x.d)); S.log[id] = cur;
+  }
+  keepStore();
+  if (S.q) { S.q = ''; $('#q').value = ''; }
+  S.view = 'fav'; save(); update();
+  toast(`Übernommen: ${nf} Favoriten und ${ne} Tourenbuch-Einträge dazu.`);
+  return true;
+}
+/* Geteilter Link …#t=<id>: Tour anzeigen und Details öffnen; …#sicherung=…: Sicherung übernehmen */
 function openFromHash() {
+  if (/^#sicherung=/.test(location.hash)) { const h = location.hash; history.replaceState(history.state, '', location.pathname + location.search); if (RES.length) applyBackup(h); return; }
   const m = /^#t=([\w-]+)/.exec(location.hash); if (!m || !RES.length) return;
   const id = decodeURIComponent(m[1]); if (!T.some(t => t.id === id)) return;
   history.replaceState(history.state, '', location.pathname + location.search);
@@ -1854,7 +1920,7 @@ $('#map').addEventListener('click', e => {
 });
 $('#list').addEventListener('click', e => {
   const f = e.target.closest('[data-fav]');
-  if (f) { const id = f.dataset.fav, i = S.fav.indexOf(id); if (i >= 0) S.fav.splice(i, 1); else S.fav.push(id); save(); update(); return; }
+  if (f) { const id = f.dataset.fav, i = S.fav.indexOf(id); if (i >= 0) S.fav.splice(i, 1); else { S.fav.push(id); keepStore(); } save(); update(); return; }
   const d3 = e.target.closest('[data-3d]');
   if (d3) { open3D(d3.dataset['3d']); return; }
   const gx = e.target.closest('[data-gpx]');
@@ -1884,8 +1950,8 @@ $('#list').addEventListener('submit', e => {
   e.preventDefault();
   const id = f.dataset.logform, d = f.elements.d.value, n = f.elements.n.value.trim().slice(0, 300);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { f.elements.d.focus(); return; }
-  const e2 = S.log[id] = S.log[id] || [];
-  e2.push({d, ...(n ? {n} : {})}); e2.sort((a, b) => b.d.localeCompare(a.d));
+  const e2 = S.log[id] = S.log[id] || [], t = T.find(x => x.id === id);
+  e2.push({d, ...(n ? {n} : {}), ...(t ? {k:`${t.name} – ${t.route}`} : {})}); e2.sort((a, b) => b.d.localeCompare(a.d)); keepStore();
   save(); update(); toast(`Im Tourenbuch eingetragen: ${dfull(d)}`);
 });
 function select(id, scroll) {
@@ -2223,7 +2289,7 @@ function addGpsOrigin(g, tm) {
   P.byName.set(o.n, o); return o;
 }
 /* Benachrichtigung ein/aus: Erlaubnis von Android holen, Daten an den Runner geben und gleich einmal prüfen */
-const notifyNote = (msg) => { $('#notifyNote').textContent = msg || (S.notify ? `Die App prüft etwa alle 6 Stunden ${S.fav.length ? 'deine ' + S.fav.length + ' Favoriten' : 'deine Favoriten (noch keine markiert)'} und meldet sich, wenn einer heute, morgen oder übermorgen gut ist; einmal pro Tour und Tag.` : 'Aus: Die App prüft im Hintergrund nichts.'); };
+const notifyNote = (msg) => { $('#notifyNote').textContent = msg || (S.notify ? `Die App prüft etwa alle 6 Stunden ${favN() ? 'deine ' + favN() + ' Favoriten' : 'deine Favoriten (noch keine markiert)'} und meldet sich, wenn einer heute, morgen oder übermorgen gut ist; einmal pro Tour und Tag.` : 'Aus: Die App prüft im Hintergrund nichts.'); };
 async function setNotify(on) {
   const br = BR(); if (!br) return;
   let msg = '';

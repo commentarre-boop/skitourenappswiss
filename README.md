@@ -1,6 +1,6 @@
 # Skitouren-Planer (Web-App)
 
-Skitouren-Vorschläge für die ganze Schweiz (rund 2640 Touren aus der SAC-Skitourenkarte) nach Lawinenlage (SLF),
+Skitouren-Vorschläge für die ganze Schweiz (rund 2690 Touren aus der SAC-Skitourenkarte) nach Lawinenlage (SLF),
 Schnee (SLF-Schneekarte), Bergwetter mit Kammwind, Schwierigkeit (SAC) und Anfahrt (Fahrzeit ab gewähltem Ort oder
 GPS-Standort, wintergesperrte Pässe umfahren, Autoverlad berücksichtigt). Als App installierbar (PWA): im Browser öffnen
 und „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ wählen.
@@ -22,11 +22,13 @@ und Link zum Teilen.
 Die Suche findet jede Tour (Gipfel, Ausgangsort, Region) mit ihrer aktuellen Bewertung, auch ausserhalb der eigenen
 Filter. Touren lassen sich als Favoriten markieren und im Tourenbuch als gemacht eintragen (Datum, Notiz, Export als
 CSV). Tourenbuch und letzte Eingaben (Standort, Tag, Niveau, Filter, Gewichtung) bleiben nur auf dem eigenen Gerät gespeichert.
+„Sichern“ (unter Favoriten oder Gemacht) teilt einen Link mit Favoriten und Tourenbuch, z. B. in die Notizen-App; die Daten
+stehen nur im `#`-Teil des Links und gehen an keinen Server. Link öffnen oder unter „Wiederherstellen“ einfügen holt sie zurück.
 
 Dieses Repo enthält nur die fertige Web-App und das Datenskript. Die GitHub Action aktualisiert die Daten
 zweimal täglich nach den SLF-Bulletins und veröffentlicht die Seite über GitHub Pages.
 
-Quellen: SAC-Skitourenkarte (swisstopo), SLF (Lawinenbulletin, Schneekarten, Messnetz), MeteoSchweiz (Open Data),
+Quellen: SAC-Skitourenkarte (swisstopo), SAC-Tourenportal (öffentliche Gipfelseiten), SLF (Lawinenbulletin, Schneekarten, Messnetz), MeteoSchweiz (Open Data),
 Open-Meteo, DAV-Bergwetter (GeoSphere Austria), swisstopo (Landeskarte, SWISSIMAGE, Hangneigung ab 30°, Höhenprofil),
 BAFU/Kantone (Wildruhezonen, Wildschutzgebiete), BAV (ÖV-Haltestellen), transport.opendata.ch, Mapzen/AWS Terrain Tiles, MapLibre, OpenStreetMap/OSRM.
 Schriften Archivo und Inter (SIL Open Font License) lokal. Skitourenguru ist verlinkt. Ersetzt keine eigene Beurteilung.
