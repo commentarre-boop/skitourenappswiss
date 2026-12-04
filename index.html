@@ -23,6 +23,7 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area
 <body>
 <title>Skitouren-Planer</title>
 <link rel="stylesheet" href="fonts/fonts.css">
+<script>try{var th=JSON.parse(localStorage.getItem('skitourenplaner.v1')||'{}').theme;if(th==='light'||th==='dark')document.documentElement.dataset.theme=th}catch(e){}</script>
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#0c1118);--ink:light-dark(#0d1522,#e9eef5);--mut:light-dark(#566173,#9eaabb);
@@ -406,6 +407,7 @@ body.noscroll{overflow:hidden}
       <div class="g gdrive"><span class="lbl" id="hmL">Höhenmeter: <b id="minHmV"></b></span><div class="dual" id="dHm" role="group" aria-labelledby="hmL"><span class="fill"></span><input id="minHm" type="range" min="0" max="2000" step="100" aria-label="Höhenmeter mindestens"><input id="maxHm" type="range" min="0" max="2000" step="100" aria-label="Höhenmeter höchstens"></div></div>
       <div class="g"><span class="lbl" id="glL">Touren über Gletscher</span><div class="seg" id="glS" role="group" aria-labelledby="glL"></div><p class="note" id="glNote"></p></div>
       <div class="g"><span class="lbl" id="modeL">Lawinen-Haltung</span><div class="seg" id="mode" role="group" aria-labelledby="modeL"></div><p class="note" id="modeNote"></p></div>
+      <div class="g"><span class="lbl" id="themeL">Darstellung</span><div class="seg" id="theme" role="group" aria-labelledby="themeL"></div></div>
       <div class="g" id="notifyG" hidden><span class="lbl" id="notifyL">Melden, wenn ein Favorit gut wird</span><div class="seg" id="notify" role="group" aria-labelledby="notifyL"></div><p class="note" id="notifyNote"></p></div>
     </div>
     <details class="weights" id="wdet">
@@ -508,10 +510,12 @@ const W_VER = 3;   // bei geänderter Standard-Gewichtung erhöhen: alte gespeic
 /* Alle Eingaben bleiben gespeichert (Browser bzw. App): Standort inkl. GPS, Tag, Niveau, Filter, Gewichtung, Favoriten, 3D-Karte */
 const H_MAX = 6, HM_MAX = 2000;   // Reglerende = „egal“
 const S = {loc:null, day:0, dayIso:null, lvl:2, drive:120, minH:0, maxH:H_MAX, minHm:0, maxHm:HM_MAX, mode:0, gt:1, w:{...DEF_W}, all:false, sel:null, more:false,
-  fav:[], view:'all', log:{}, gps:null, notify:false, base3d:'winter', lay3d:{slope:true, ski:true, wild:true}, lay2d:{ski:true, slope:false, wild:false}};
+  fav:[], view:'all', log:{}, gps:null, notify:false, base3d:'winter', lay3d:{slope:true, ski:true, wild:true}, lay2d:{ski:true, slope:false, wild:false}, theme:'auto'};
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(S, s, {w:{...DEF_W, ...(s.wv === W_VER ? (s.w || {}) : {})}, sel:null, all:false, more:false}); if (!('view' in s) && s.favOnly) S.view = 'fav'; if (!('gt' in s) && s.gl) S.gt = 2; } catch(e) {}   // alte Speicherstände: favOnly
 if (!Array.isArray(S.fav)) S.fav = [];
 if (!['all', 'fav', 'done'].includes(S.view)) S.view = 'all';
+if (!['auto', 'light', 'dark'].includes(S.theme)) S.theme = 'auto';
+if (S.theme !== 'auto') document.documentElement.dataset.theme = S.theme;
 delete S.favOnly;
 /* Tourenbuch: {tourId: [{d:'YYYY-MM-DD', n:'Notiz'}]}, neueste zuerst; nur auf diesem Gerät */
 const okId = id => typeof id === 'string' && /^[\w-]{1,40}$/.test(id) && !/^(__proto__|constructor|prototype)$/.test(id);
@@ -528,7 +532,7 @@ if (!S.lay3d || typeof S.lay3d !== 'object') S.lay3d = {slope:true, ski:true, wi
 if (S.lay3d.wild === undefined) S.lay3d.wild = true;
 if (!S.lay2d || typeof S.lay2d !== 'object') S.lay2d = {ski:true, slope:false, wild:false};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({loc:S.loc, dayIso:DAYS[S.day] || S.dayIso, lvl:S.lvl, drive:S.drive, minH:S.minH, maxH:S.maxH, minHm:S.minHm, maxHm:S.maxHm,
-  mode:S.mode, gt:S.gt, w:S.w, wv:W_VER, fav:S.fav, view:S.view, log:S.log, gps:S.gps, base3d:S.base3d, lay3d:S.lay3d, lay2d:S.lay2d, notify:S.notify})); } catch(e) {} syncRunner(); };
+  mode:S.mode, gt:S.gt, w:S.w, wv:W_VER, fav:S.fav, view:S.view, log:S.log, gps:S.gps, base3d:S.base3d, lay3d:S.lay3d, lay2d:S.lay2d, notify:S.notify, theme:S.theme})); } catch(e) {} syncRunner(); };
 
 let T = [], P = null, MAP = null, C = null, DAYS = [], RES = [], LINES = null, linesP = null, WILD = {z:{}, j:{}};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
@@ -693,6 +697,7 @@ function setupControls() {
     $('#glNote').textContent = ['Keine Touren über Gletscher.', 'Ohne Hochtouren: Gipfel ab 3800 m, Bahn ab ca. 1 h (z. B. Jungfraujoch) oder über 5 km Gletscher.',
       'Auch Hochtouren, z. B. ab Jungfraujoch oder Klein Matterhorn.'][S.gt];
     $('#modeNote').textContent = S.mode ? 'Hänge 5° flacher: Stufe 2 bis 35°, Stufe 3 bis 30°.' : 'Faustregel SLF: Stufe 2 bis 40°, Stufe 3 bis 35°.';
+    seg($('#theme'), [['Auto', 'auto'], ['Hell', 'light'], ['Dunkel', 'dark']], S.theme, v => { S.theme = v; drawSegs(); save(); applyTheme(); });
     if (BR()) seg($('#notify'), [['Aus', 0], ['Ein', 1]], S.notify ? 1 : 0, v => setNotify(+v === 1));
   };
   if (BR()) { $('#notifyG').hidden = false; notifyNote(); }
@@ -852,7 +857,7 @@ function snowAt(f, ll, z) {
 function zForFlat(f, hs) { return f.g > 0 ? f.z0 + (hs / f.g) ** (2 / 3) : 9999; }
 function snowMapFor(t) {
   const m = C.snowmap && C.snowmap.tours && C.snowmap.tours[t.id];
-  return m ? {start:m[0], top:m[1], min:m[2], mean:m[3], max:m[4], cov:m[5], hn1:m[6], hn2:m[7], hn3:m[8]} : null;
+  return m ? {start:m[0], top:m[1], min:m[2], mean:m[3], max:m[4], cov:m[5], hn1:m[6], hn2:m[7], hn3:m[8], st:Array.isArray(m[9]) ? m[9] : null} : null;
 }
 function evalSnow(t) {
   const m = snowMapFor(t);
@@ -1132,8 +1137,10 @@ function pointsOf(r) {
   if (t.winterNote) add('warn', t.winterNote);
   if (t.est) add('info', 'Route aus der swisstopo-Skitourenkarte ohne SAC-Beschreibung: Grad aus der Steilheit geschätzt');
   if (t.endKm) add('warn', `Abfahrt endet ${kmTxt(t.endKm)} km vom Start: Rückweg planen`);
+  if (t.valleyKm) add('info', `Abfahrt zurück über die Aufstiegsroute zum Start. Die SAC-Linie führt weiter ins Tal (Ende ca. ${kmTxt(t.valleyKm)} km vom Start), dafür braucht es Schnee bis unten`);
+  if (t.oab) add('info', `Hin und zurück gerechnet: Abfahrt über die Aufstiegsroute. Die SAC-Route führt als Überschreitung ${t.oab}`);
   const wd = wildPoint(t); if (wd) add(wd[0], wd[1]);
-  if (t.same) add('info', 'Auf- und Abfahrt auf derselben Route');
+  if (t.same && !t.oab) add('info', 'Auf- und Abfahrt auf derselben Route');
   if (r.short) add('info', 'Kürzer als gewünscht'); else if (r.long) add('info', 'Länger als gewünscht');
   return P;
 }
@@ -1178,7 +1185,7 @@ function snowDetails(r) {
   if (sn && sn.m) {
     const m = sn.m, sm = C.snowmap;
     const st = f ? [['Start', r.t.startLL, r.t.startElev], ['Gipfel', r.t.summit, r.t.elev]].map(([lab, ll, z]) => { const p = snowAt(f, ll, z); return p.ref ? `<li>${lab}: nächste Station ${esc(p.ref.x[0])} (${p.ref.x[3]} m, ${Math.round(p.ref.d)} km) ${p.ref.x[4]} cm, ${esc(p.ref.x[5])}</li>` : ''; }).join('') : '';
-    return `<p><b>SLF-Schneekarte entlang der Route:</b> ${m.min}–${m.max} cm, Ø ${m.mean} cm, ${m.cov} % bedeckt. Start ${m.start} cm, Gipfel ${m.top} cm.</p>
+    return `<p><b>SLF-Schneekarte entlang der Route${m.st ? `, abgeglichen mit Messstation ${esc(m.st[0])} (${m.st[1]} cm, ${kmTxt(m.st[2])} km vom Start)` : ''}:</b> ${m.min}–${m.max} cm, Ø ${m.mean} cm, ${m.cov} % bedeckt. Start ${m.start} cm, Gipfel ${m.top} cm.</p>
       ${m.hn2 != null ? `<p><b>Neuschnee (SLF):</b> 24 h ${m.hn1 ?? 0} cm, 48 h ${m.hn2} cm, 72 h ${m.hn3 ?? '–'} cm.</p>` : ''}
       <p class="note">Modell OSHD des SLF (ca. 250 m Raster); Schneehöhe vom ${sm.hsValid ? esc(dlab(zd(new Date(sm.hsValid)))) : '–'}, Neuschnee vom ${sm.hnValid ? esc(dlab(zd(new Date(sm.hnValid)))) : '–'} – Wind, Sonne und Wald machen lokal grosse Unterschiede.</p>
       ${st ? `<ul>${st}</ul>` : ''}
@@ -1215,7 +1222,7 @@ function detailsHTML(r) {
     </div>
     <div><h4>Schneehöhe</h4>${snowDetails(r)}</div>
     <div><h4>Tour (SAC-Skitourenkarte)</h4><dl>
-      <dt>Route</dt><dd>${esc(t.route)}${t.endKm ? ` (Abfahrt endet ca. ${String(t.endKm).replace('.', ',')} km vom Start)` : ''}</dd>
+      <dt>Route</dt><dd>${esc(t.route)}${t.endKm ? ` (Abfahrt endet ca. ${String(t.endKm).replace('.', ',')} km vom Start)` : ''}${t.valleyKm ? ` (Abfahrt zurück zum Start; SAC-Linie weiter ins Tal, ca. ${String(t.valleyKm).replace('.', ',')} km vom Start)` : ''}${t.oab ? ` (hier hin und zurück; SAC: Überschreitung ${esc(t.oab)})` : ''}</dd>
       ${t.sacRoute ? `<dt>SAC-Name</dt><dd>${esc(t.sacRoute)}</dd>` : ''}
       <dt>Start</dt><dd>${t.startEst ? 'ca. ' : ''}${t.startElev} m${!t.lift && t.startElev >= 1400 ? ' (Zufahrt im Winter prüfen)' : ''}</dd>
       ${t.lift ? `<dt>Bahn</dt><dd>${esc(t.lift)} – Öffnungszeiten und Saisonstart prüfen</dd><dt>Parkplatz</dt><dd>${esc(t.park)}</dd>` : ''}
@@ -1841,13 +1848,33 @@ function m2Regions() {
       geometry:{type:'MultiPolygon', coordinates:rg.p.map(ring => [ring.concat([ring[0]])])}};
   })};
 }
+/* Darstellung: Auto folgt dem System, Hell/Dunkel fest (gespeichert in S.theme; das Skript im Kopf setzt es vor dem ersten Zeichnen) */
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => S.theme === 'dark' || (S.theme !== 'light' && darkMQ.matches);
+function applyTheme() {
+  const r = document.documentElement;
+  if (S.theme === 'light' || S.theme === 'dark') r.dataset.theme = S.theme; else delete r.dataset.theme;
+  m2Theme();
+}
+function m2Theme() {   // Farben der Übersichtskarte an Hell/Dunkel anpassen
+  if (!M2) return;
+  const dark = isDark();
+  try {
+    M2.setPaintProperty('bg', 'background-color', dark ? '#1a2330' : '#e8eef5');
+    M2.setPaintProperty('grau', 'raster-brightness-max', dark ? 0.62 : 1);
+    M2.setPaintProperty('grau', 'raster-contrast', dark ? 0.1 : 0);
+    M2.setPaintProperty('regl', 'line-color', dark ? '#0c1118' : '#ffffff');
+    M2.setPaintProperty('sel', 'circle-stroke-color', cssCol('var(--acc)'));
+  } catch (e) {}
+}
+darkMQ.addEventListener && darkMQ.addEventListener('change', () => { if (S.theme === 'auto') m2Theme(); });
 async function initMap2() {
   if (M2 || !navigator.onLine) return;
   try { await loadML(); } catch (e) { return; }   // ohne MapLibre bleibt die SVG-Karte
   const fig = $('#map'), box = document.createElement('div');
   box.id = 'map2'; box.className = 'fig map2'; box.setAttribute('aria-label', 'Interaktive Karte der SLF-Warnregionen mit Touren');
   fig.after(box); fig.hidden = true;
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
+  const dark = isDark();
   try {
     M2 = new maplibregl.Map({container:box, attributionControl:{compact:true}, dragRotate:false, pitchWithRotate:false, touchPitch:false, cooperativeGestures:true,
       bounds:m2Last ? m2Last.b : [[5.9, 45.8], [10.5, 47.8]], fitBoundsOptions:{padding:24}, minZoom:6, maxZoom:15, maxBounds:[[4.5, 45.2], [11.9, 48.4]],

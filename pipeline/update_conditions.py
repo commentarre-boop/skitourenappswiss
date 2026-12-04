@@ -326,13 +326,16 @@ def snow_maps():
         return dict(px=im.load(), W=im.size[0], H=im.size[1], ext=ext, valid=valid, lo=lo, hi=hi)
     def merc(la, lo):
         return lo * 20037508.34 / 180, math.log(math.tan((90 + la) * math.pi / 360)) * 6378137
-    def sample(m, la, lo):
+    def raw(m, la, lo):
         x, y = merc(la, lo); e = m["ext"]
         u = (x - e[0]) / (e[2] - e[0]); v = (e[3] - y) / (e[3] - e[1])
         if not (0 <= u <= 1 and 0 <= v <= 1): return None
         r, g, b, a = m["px"][min(m["W"] - 1, int(u * m["W"])), min(m["H"] - 1, int(v * m["H"]))]
-        if b < 128: return (0.0, 0.0)                                  # keine Daten = schneefrei
-        return ((m["lo"] + r / 255 * (m["hi"] - m["lo"])) if r > 0 else 0.0, g / 255)
+        if b < 128: return (0.0, 0.0, False)                           # keine Daten = schneefrei
+        return ((m["lo"] + r / 255 * (m["hi"] - m["lo"])) if r > 0 else 0.0, g / 255, True)
+    def sample(m, la, lo):
+        x = raw(m, la, lo)
+        return x and x[:2]
     maps = {"hs": load(f"{base}/hs/map/HS1D-v2/current/encoded", "hs")}
     today = dt.datetime.now(ZH).date()
     for k in ("HN1D", "HN2D", "HN3D"):
@@ -351,24 +354,79 @@ def snow_maps():
     if os.path.exists(f"{D}/lines.json"):
         try: lines = json.load(open(f"{D}/lines.json"))
         except Exception as e: print("lines.json nicht lesbar", e, file=sys.stderr)
-    res = {}
+    # Abgleich mit Messstationen: Die Karte (Pixel ca. 365 m) liegt oft unter den Messungen, besonders in den Voralpen.
+    # Abweichung je Station (Messung minus Karte am Stationsort, nur Messungen der letzten 30 h) wird auf nahe Punkte
+    # der Route übertragen: höchstens 6 km und ±300 m Höhe, Gewicht nach Abstand und Höhe, gedämpft (W0 im Nenner).
+    R0, RK, DMAX, ZMAX, W0 = 2.5, 150.0, 6.0, 300.0, 0.5
+    now = dt.datetime.now(dt.timezone.utc)
+    resid = []
+    for x in snow_st:
+        try: age = (now - dt.datetime.strptime(x[6][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.timezone.utc)).total_seconds()
+        except Exception: continue
+        m = raw(maps["hs"], x[1], x[2])
+        if age > 30 * 3600 or not m or not m[2]: continue
+        resid.append((x[1], x[2], x[3], x[4] - m[0], x[0], x[4]))
+    print("Schneekarte: Stationen für Abgleich", len(resid), "Median Messung minus Karte",
+          sorted(r[3] for r in resid)[len(resid) // 2] if resid else None)
+    grid = defaultdict(list)   # Raster ca. 6,7 × 6,5 km: Nachbarzellen decken 6 km ab
+    for i, r in enumerate(resid): grid[(int(r[0] // 0.06), int(r[1] // 0.085))].append(i)
+    def km(la1, lo1, la2, lo2):
+        return math.hypot((la1 - la2) * 111.2, (lo1 - lo2) * 111.2 * math.cos(math.radians(la1)))
+    def fix(x, la, lo, z, wsum):
+        """Kartenwert x=(cm, Bedeckung, Daten) am Punkt mit Höhe z an nahe Stationen angleichen → (cm, Bedeckung)."""
+        v, c, ok = x
+        if not ok or z is None or not resid: return v, c
+        num = den = 0.0
+        gy, gx = int(la // 0.06), int(lo // 0.085)
+        for i in (i for a in (-1, 0, 1) for b in (-1, 0, 1) for i in grid.get((gy + a, gx + b), ())):
+            sla, slo, sz, r = resid[i][:4]
+            dz = z - sz
+            if abs(dz) > ZMAX: continue
+            d = km(la, lo, sla, slo)
+            if d > DMAX: continue
+            w = math.exp(-(d / R0) ** 2) * math.exp(-(dz / RK) ** 2)
+            num += w * r; den += w; wsum[i] = wsum.get(i, 0) + w
+        if not den: return v, c
+        v2 = max(0.0, v + num / (den + W0))
+        if v2 > v: c = max(c, min(1.0, max(0.0, (v2 - 5) / 25)))
+        elif v > 0: c = c * v2 / v
+        return v2, c
+    res, nfix = {}, 0
     for t in tours:
         try: ln = decode_polyline((lines.get(t["id"]) or {}).get("p") or "")
         except Exception: ln = []
+        prh = ((lines.get(t["id"]) or {}).get("pr") or {}).get("h") or []
         pts = dens(ln) if len(ln) >= 2 else [tuple(t["startLL"]), tuple(t["summit"])]
-        hs = [sample(maps["hs"], la, lo) for la, lo in pts]; hs = [x for x in hs if x]
-        if not hs: continue
+        z0, z1 = t.get("startElev"), t.get("elev")
+        def zat(i):
+            f = i / max(1, len(pts) - 1)
+            if len(prh) >= 2: return prh[min(len(prh) - 1, round(f * (len(prh) - 1)))]
+            return z0 + f * (z1 - z0) if z0 is not None and z1 is not None else None
+        wsum = {}
+        hs0 = [(raw(maps["hs"], la, lo), la, lo, zat(i)) for i, (la, lo) in enumerate(pts)]
+        hs0 = [x for x in hs0 if x[0]]
+        if not hs0: continue
+        hs = [fix(x, la, lo, z, wsum) for x, la, lo, z in hs0]
         vals = [x[0] for x in hs]; cov = [x[1] for x in hs]
-        s0 = sample(maps["hs"], *t["startLL"]) or (0, 0); s1 = sample(maps["hs"], *t["summit"]) or (0, 0)
+        r0 = raw(maps["hs"], *t["startLL"]); r1 = raw(maps["hs"], *t["summit"])
+        s0 = fix(r0, *t["startLL"], z0, wsum) if r0 else (0, 0)
+        s1 = fix(r1, *t["summit"], z1, wsum) if r1 else (0, 0)
         hn = []
         for k in ("HN1D", "HN2D", "HN3D"):
             if k in maps:
                 v = [sample(maps[k], la, lo) for la, lo in pts]; v = [x[0] for x in v if x]
                 hn.append(round(max(v)) if v else None)
             else: hn.append(None)
-        res[t["id"]] = [round(s0[0]), round(s1[0]), round(min(vals)), round(sum(vals) / len(vals)), round(max(vals)),
-                        round(100 * sum(c for v, c in hs) / len(hs))] + hn
-    return dict(v=2, cols=["start", "top", "min", "mean", "max", "covPct", "hn1", "hn2", "hn3"], hsValid=maps["hs"]["valid"],
+        row = [round(s0[0]), round(s1[0]), round(min(vals)), round(sum(vals) / len(vals)), round(max(vals)),
+               round(100 * sum(cov) / len(cov))] + hn
+        # Station mit dem grössten Einfluss, wenn der Abgleich am Start oder im Mittel spürbar ist (≥ 3 cm)
+        d0 = abs(s0[0] - (r0[0] if r0 else 0)); dm = abs(sum(vals) / len(vals) - sum(x[0][0] for x in hs0) / len(hs0))
+        if wsum and max(d0, dm) >= 3:
+            i = max(wsum, key=wsum.get); sla, slo, _, _, name, cm = resid[i]
+            row.append([name, cm, round(km(*t["startLL"], sla, slo), 1)]); nfix += 1
+        res[t["id"]] = row
+    print("Schneekarte: Touren mit Abgleich ≥ 3 cm", nfix)
+    return dict(v=2, cols=["start", "top", "min", "mean", "max", "covPct", "hn1", "hn2", "hn3", "st"], hsValid=maps["hs"]["valid"],
                 hnValid=(maps.get("HN1D") or {}).get("valid"), tours=res)
 try:
     snowmap = snow_maps()
