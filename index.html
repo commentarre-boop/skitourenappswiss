@@ -558,6 +558,7 @@ const PROB = {new_snow:'Neuschnee', wind_slab:'Triebschnee', persistent_weak_lay
 const ASP = {N:'N', NE:'NO', E:'O', SE:'SO', S:'S', SW:'SW', W:'W', NW:'NW'};
 const GRADE = {'L':1, 'L+':1.3, 'WS-':1.7, 'WS':2, 'WS+':2.3, 'ZS-':2.7, 'ZS':3, 'ZS+':3.3, 'S-':3.7, 'S':4, 'S+':4.3, 'SS-':4.7, 'SS':5, 'SS+':5.3};
 const LVLS = [['L',1],['WS',2],['ZS',3],['S',4]];
+const gradeTxt = t => (t.est ? 'ca. ' : '') + t.grade;   // est: Tour aus der Skitourenkarte, Grad aus der Steilheit geschätzt
 const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
 const zd = d => new Intl.DateTimeFormat('en-CA', {timeZone:'Europe/Zurich', year:'numeric', month:'2-digit', day:'2-digit'}).format(d);
 const zt = d => new Intl.DateTimeFormat('de-CH', {timeZone:'Europe/Zurich', hour:'2-digit', minute:'2-digit'}).format(d);
@@ -1125,6 +1126,7 @@ function pointsOf(r) {
   if (t.liftOpt) add('info', `Abkürzung mit Bahn: ${t.liftOpt}`);
   if (t.noLift) add('info', t.noLift);
   if (t.winterNote) add('warn', t.winterNote);
+  if (t.est) add('info', 'Route aus der swisstopo-Skitourenkarte ohne SAC-Beschreibung: Grad aus der Steilheit geschätzt');
   if (t.endKm) add('warn', `Abfahrt endet ${kmTxt(t.endKm)} km vom Start: Rückweg planen`);
   const wd = wildPoint(t); if (wd) add(wd[0], wd[1]);
   if (t.same) add('info', 'Auf- und Abfahrt auf derselben Route');
@@ -1214,9 +1216,9 @@ function detailsHTML(r) {
       <dt>Start</dt><dd>${t.startEst ? 'ca. ' : ''}${t.startElev} m${!t.lift && t.startElev >= 1400 ? ' (Zufahrt im Winter prüfen)' : ''}</dd>
       ${t.lift ? `<dt>Bahn</dt><dd>${esc(t.lift)} – Öffnungszeiten und Saisonstart prüfen</dd><dt>Parkplatz</dt><dd>${esc(t.park)}</dd>` : ''}
       <dt>Gipfel</dt><dd>${t.elev} m, ${t.ascent} Hm${t.time ? ', ' + esc(fmtT(t.time)) + ' Aufstieg' : ''}</dd>
-      <dt>Schwierigkeit</dt><dd>${esc(t.grade)} (SAC-Skitourenskala)</dd>
+      <dt>Schwierigkeit</dt><dd>${t.est ? `ca. ${esc(t.grade)} (geschätzt aus der Steilheit, keine SAC-Beschreibung)` : `${esc(t.grade)} (SAC-Skitourenskala)`}</dd>
       <dt>Exposition</dt><dd>${t.aspects.length ? t.aspects.map(a => ASP[a]).join(', ') : '–'} (aus dem Routenverlauf berechnet)</dd>
-      <dt>Steilste Stelle</dt><dd>ca. ${slopeOf(t)}° (SAC-Grad ab ${t.slope}°${t.steep ? `; Hangneigungskarte entlang der Route: ${steepTxt(t)}` : ''})</dd></dl>
+      <dt>Steilste Stelle</dt><dd>ca. ${slopeOf(t)}° (${t.est ? 'geschätzter Grad' : 'SAC-Grad'} ab ${t.slope}°${t.steep ? `; Hangneigungskarte entlang der Route: ${steepTxt(t)}` : ''})</dd></dl>
     </div>
     <div><h4>Höhenprofil und Steilheit</h4><div class="prof" data-prof="${t.id}">${profileHTML(t)}</div></div>
     ${wildHTML(t)}
@@ -1300,7 +1302,7 @@ function cardHTML(r, i) {
   const {t} = r, open = S.open.has(t.id), fav = S.fav.includes(t.id), done = (S.log[t.id] || []).map(e => dfull(e.d)).join(', ');
   const drive = r.noLoc ? 'Anfahrt: Standort wählen' : `<b>${fmtMin(r.tr)}</b> ab ${esc(locLabel())}${t.lift ? ` <span class="nw" title="Auto ${fmtMin(r.dr)}, Bahn ca. ${fmtMin(t.liftMin)}">inkl. Bahn</span>` : ''}`;
   const off = r.tooHard ? ['über deinem Niveau', ' hard'] : r.far ? ['Anfahrt zu lang', ''] : r.short ? ['kürzer als gewünscht', ''] : r.long ? ['länger als gewünscht', ''] : r.above ? ['etwas über deinem Niveau', ''] : null;
-  const sub = [esc(t.route), `<b>${t.elev} m</b>`, `<b>${t.ascent} Hm</b>`, `<b>${esc(t.grade)}</b>`, t.time ? `<b>${esc(fmtT(t.time))}</b>` : '', drive,
+  const sub = [esc(t.route), `<b>${t.elev} m</b>`, `<b>${t.ascent} Hm</b>`, `<b>${esc(gradeTxt(t))}</b>`, t.time ? `<b>${esc(fmtT(t.time))}</b>` : '', drive,
     t.gl ? `<span class="gl" title="Route ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km auf Gletscher">${hochOf(t) ? 'Hochtour' : 'Gletscher'}</span>` : '',
     r.pow ? `<span class="pow" title="Ca. ${r.pow} cm Neuschnee, wenig Wind, kalt genug">Pulver wahrscheinlich</span>` : '',
     r.pv && r.wx.chance != null ? `<span class="pvc" title="Vorschau: Chance auf trockenes Wetter und Wind unter 40 km/h">Tourenwetter ${r.wx.chance} %</span>` : '']
@@ -1474,7 +1476,7 @@ function bestHTML(r) {
   const drive = r.noLoc ? 'Standort wählen für die Fahrzeit' : `<span class="nw">${fmtMin(r.tr)}</span> ab ${esc(locLabel())}${t.lift ? ' <span class="nw">inkl. Bahn</span>' : ''}`;
   return `<div class="best"><div><div class="k">${head} für ${esc(dlab(DAYS[S.day]))}</div><h2>${esc(t.name)}</h2></div>
     <div class="score ${r.verdict}${r.pv ? ' pv' : ''}"${r.pv ? ` title="Vorschau: je nach Wetter ${r.lo}–${r.hi}"` : ''}>${r.pv ? '≈' : ''}${r.tot}</div>
-    <p>${esc(t.route)} · ${t.ascent} Hm · ${esc(t.grade)} · ${drive}</p>
+    <p>${esc(t.route)} · ${t.ascent} Hm · ${esc(gradeTxt(t))} · ${drive}</p>
     <p class="bf">${factsOf(r).concat(r.pv && wx.chance != null ? [`Tourenwetter ${wx.chance} %`] : []).map(x => `<span class="nw">${esc(x)}</span>`).join(' · ')}</p></div>`;
 }
 
@@ -1584,7 +1586,7 @@ function gpxOf(t) {
   const pt = (tag, ll, e, inner = '') => `<${tag} lat="${(+ll[0]).toFixed(6)}" lon="${(+ll[1]).toFixed(6)}">${e != null ? `<ele>${e}</ele>` : ''}${inner}</${tag}>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Skitouren-Planer" xmlns="http://www.topografix.com/GPX/1/1">
-<metadata><name>${esc(t.name)}</name><desc>${esc(t.route)} · ${t.elev} m · ${t.ascent} Hm · ${esc(t.grade)} · Linie SAC-Skitourenkarte (swisstopo), ohne Gewähr</desc></metadata>
+<metadata><name>${esc(t.name)}</name><desc>${esc(t.route)} · ${t.elev} m · ${t.ascent} Hm · ${esc(gradeTxt(t))} · Linie SAC-Skitourenkarte (swisstopo), ohne Gewähr</desc></metadata>
 ${pt('wpt', ln[0], t.startElev, `<name>Start ${t.startElev} m</name>`)}
 ${pt('wpt', ln[ln.length - 1], t.elev, `<name>${esc(t.name)} ${t.elev} m</name>`)}
 <trk><name>${esc(t.name)}: ${esc(t.route)}</name><trkseg>
@@ -1819,7 +1821,7 @@ function m2Popup(id) {
   const r = RES.find(x => x.t.id === id); if (!r || !M2) return;
   const t = r.t, rank = RES.filter(x => S.all || !x.hidden).indexOf(r);
   const el = document.createElement('div'); el.className = 'pop2';
-  el.innerHTML = `<b>${rank >= 0 ? rank + 1 + '. ' : ''}${esc(t.name)}</b> <span class="v ${r.verdict}">${r.pv ? '≈' : ''}${r.tot}</span><br><span>${esc(t.route)} · ${t.elev} m · ${t.ascent} Hm · ${esc(t.grade)}${r.tr != null ? ' · ' + fmtMin(r.tr) : ''}</span><br><button class="linkbtn" type="button">Zur Tour</button>`;
+  el.innerHTML = `<b>${rank >= 0 ? rank + 1 + '. ' : ''}${esc(t.name)}</b> <span class="v ${r.verdict}">${r.pv ? '≈' : ''}${r.tot}</span><br><span>${esc(t.route)} · ${t.elev} m · ${t.ascent} Hm · ${esc(gradeTxt(t))}${r.tr != null ? ' · ' + fmtMin(r.tr) : ''}</span><br><button class="linkbtn" type="button">Zur Tour</button>`;
   el.querySelector('button').onclick = () => { m2Pop && m2Pop.remove(); select(id, true); };
   m2Pop && m2Pop.remove();
   m2Pop = new maplibregl.Popup({closeButton:true, maxWidth:'260px', offset:12}).setLngLat([t.summit[1], t.summit[0]]).setDOMContent(el).addTo(M2);
@@ -2320,7 +2322,7 @@ async function open3D(id) {
   const t = T.find(x => x.id === id); if (!t) return;
   ML_T = t;
   const ov = $('#ov3d'), box = $('#ov3dMap');
-  $('#ov3dT').innerHTML = `${esc(t.name)}<small>${esc(t.route)} · ${t.elev} m · ${t.ascent} Hm · ${esc(t.grade)} · steilste Stelle ca. ${slopeOf(t)}°</small>`;
+  $('#ov3dT').innerHTML = `${esc(t.name)}<small>${esc(t.route)} · ${t.elev} m · ${t.ascent} Hm · ${esc(gradeTxt(t))} · steilste Stelle ca. ${slopeOf(t)}°</small>`;
   ov.hidden = false; document.body.classList.add('noscroll');
   if (!history.state || !history.state.ov3d) history.pushState({ov3d:1}, '');
   if (!ML) box.innerHTML = '<div class="ov3dmsg">3D-Gelände wird geladen …</div>';

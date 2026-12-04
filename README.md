@@ -1,6 +1,6 @@
 # Skitouren-Planer (Web-App)
 
-Skitouren-Vorschläge für die ganze Schweiz (rund 1780 Touren aus der SAC-Skitourenkarte) nach Lawinenlage (SLF),
+Skitouren-Vorschläge für die ganze Schweiz (rund 2640 Touren aus der SAC-Skitourenkarte) nach Lawinenlage (SLF),
 Schnee (SLF-Schneekarte), Bergwetter mit Kammwind, Schwierigkeit (SAC) und Anfahrt (Fahrzeit ab gewähltem Ort oder
 GPS-Standort, wintergesperrte Pässe umfahren, Autoverlad berücksichtigt). Als App installierbar (PWA): im Browser öffnen
 und „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ wählen.
