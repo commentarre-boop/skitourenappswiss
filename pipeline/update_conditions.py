@@ -59,9 +59,10 @@ for i, b in enumerate(slf_raw["bulletins"]):
                           core=strip(cd.get("coreZoneText")), txt=strip(p.get("comment"))))
     wx = []
     for w in ((b.get("customData") or {}).get("CH") or {}).get("weather", []):
-        ns = {str(n["elevationM"]): n["snowCm"] for n in w.get("newSnow", [])}
+        ns = {str(n["elevationM"]): n["snowCm"] for n in w.get("newSnow", []) if n.get("elevationM") is not None}
+        # ns: Neuschnee je gemeldeter Höhe (das SLF wechselt zwischen 1500/2500 und 2000/3000 m); ns1500/ns2500 für ältere Apps
         wx.append(dict(end=w["period"]["end"], wind=(w.get("wind") or {}).get("speedKmh"), dir=(w.get("wind") or {}).get("direction"),
-                       ns1500=ns.get("1500"), ns2500=ns.get("2500")))
+                       ns1500=ns.get("1500"), ns2500=ns.get("2500"), ns=ns))
     tend = [dict(t=x.get("tendencyType"), txt=strip(x.get("comment"))) for x in (b.get("tendency") or [])]
     bulletins[bid] = dict(r=ratings, pr=probs, snow=strip((b.get("snowpackStructure") or {}).get("comment"))[:900],
                           wxf=strip((b.get("weatherForecast") or {}).get("comment")), wx=wx, tend=tend,
@@ -150,6 +151,9 @@ for pid in pids:
             fl=round(vals[("zprfr0hs", 12)][0]) if ("zprfr0hs", 12) in vals else None,
             flMin=round(min(fl)) if fl else None,
             hr=hr)
+        w24, g24 = series_h("fu3010h0", 0, 24), series_h("fu3010h1", 0, 24)   # Wind über den ganzen Tag (Schneeverfrachtung)
+        if len(w24) >= 12: days[d]["w24"] = round(max(w24))
+        if len(g24) >= 12: days[d]["g24"] = round(max(g24))
         # Unsicherheit 8–15 Uhr: [Wind q10, Wind q90, Böe q90, Niederschlag q10, Niederschlag q90]
         qw10, qw90, qg90, qr10, qr90 = (win(p) for p in PARAMS_Q)
         if PQ and qw10 and qw90 and qg90 and qr10 is not None and qr90 is not None:
@@ -451,13 +455,19 @@ def free_wind():
             if isinstance(arr, dict): arr = [arr]
             for pid, loc in zip(part, arr):
                 h = loc.get("hourly") or {}
-                rows = {}
+                rows, fx = {}, {}
                 for j, ts in enumerate(h.get("time", [])):
                     d, hh = ts[:10], int(ts[11:13])
+                    m = fx.setdefault(d, [None, None, None])   # Tagesmaximum 850/700/600 hPa über 24 h (Verfrachtung)
+                    for i, k in enumerate(("wind_speed_850hPa", "wind_speed_700hPa", "wind_speed_600hPa")):
+                        if h[k][j] is not None and (m[i] is None or h[k][j] > m[i]): m[i] = h[k][j]
                     if 8 <= hh <= 14:   # nur das Tourenfenster (die Seite rechnet den Kammwind 8–14 Uhr)
                         rows.setdefault(d, []).append([hh] + [None if h[k][j] is None else round(h[k][j]) for k in ("wind_speed_850hPa", "wind_speed_700hPa", "wind_speed_600hPa", "wind_direction_700hPa")])
                 for d, r in rows.items():
                     if pid in points and d in points[pid]: points[pid][d]["fa"] = r; n += 1
+                for d, m in fx.items():
+                    if pid in points and d in points[pid] and None not in m:
+                        points[pid][d].update(fx85=round(m[0]), fx70=round(m[1]), fx60=round(m[2]))
             ok += 1
         except Exception as e:
             print("Kammwind Block", ci + 1, "von", len(chunks), "fehlgeschlagen", str(e)[:100], file=sys.stderr)

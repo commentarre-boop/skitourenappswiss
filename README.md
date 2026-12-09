@@ -7,7 +7,10 @@ und „Zum Startbildschirm hinzufügen“ bzw. „App installieren“ wählen.
 
 Wochenvorschau: heute und die nächsten 6 Tage. Ab dem 4. Tag als Vorschau markiert (≈ Punkte), mit der Chance auf
 Tourenwetter (trocken und Kammwind unter 40 km/h, aus den Unsicherheitsangaben der MeteoSchweiz-Lokalprognose) und der
-Bandbreite der Bewertung; Lawinen nach dem heutigen Bulletin, mit Hinweis bei erwartetem Neuschnee.
+Bandbreite der Bewertung. Lawinen-Ausblick für Tage nach dem Bulletin: Neuschnee und Wind bis dahin werden mit der
+Faustregel „kritische Neuschneemenge“ (Sturm 10–20 cm, mässiger Wind 20–30 cm, wenig Wind 30–50 cm in 3 Tagen),
+Regen auf Schnee und der Tendenz im Bulletin vorsichtig eingerechnet; ändert sich die Lage deutlich, steht ! bei der
+Wertung. Eine Schätzung, kein Bulletin.
 Interaktive Übersichtskarte (Warnregionen nach Gefahrenstufe, alle passenden Touren, Top 10 mit Rang; zuschaltbar
 Skirouten, Hang ab 30° und Wildruhezonen; die gewählte Tour als Linie). Hinweis „Pulver wahrscheinlich“ bei mindestens
 15 cm Neuschnee, wenig Wind und Nullgradgrenze unter dem Gipfel.
