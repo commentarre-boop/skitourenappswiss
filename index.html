@@ -469,6 +469,7 @@ body.noscroll{overflow:hidden}
         <ul><li>Gefahrenstufe des SLF für die Region der Tour.</li>
           <li>Führt die Route durch die Gefahrenstellen (Hangrichtung und Höhe laut Bulletin), zählt die volle Stufe, sonst etwas weniger.</li>
           <li>Faustregel Steilheit: Stufe 2 bis 40°, Stufe 3 bis 35°, Stufe 4 bis 30°. Haltung „vorsichtig“: je 5° flacher.</li>
+          <li>Steilste Stelle: SAC-Grad, die Hangneigungskarte (swisstopo) entlang der Route hebt ihn um höchstens 5°. Ein Stück ab 50 m am Stück zählt voll. Strassen zählen nicht: Die Karte zeigt dort nur die Böschung.</li>
           <li>Ist die Tour steiler, wird sie rot.</li>
           <li>Tage nach dem Bulletin: Neuschnee und Wind bis dahin werden mit der Faustregel „kritische Neuschneemenge“ eingerechnet (Sturm 10–20 cm, mässiger Wind 20–30 cm, wenig Wind 30–50 cm in 3 Tagen). Ändert sich die Lage deutlich, steht ! bei der Wertung. Eine Schätzung, kein Bulletin.</li></ul>
       </div>
@@ -476,6 +477,7 @@ body.noscroll{overflow:hidden}
         <h3>Schnee</h3>
         <ul><li>SLF-Schneekarte entlang der ganzen Route.</li>
           <li>Gut ab Ø 40 cm ohne grosse Lücken, darunter „knapp“, unter Ø 15 cm „zu wenig“.</li>
+          <li>Spätere Tage: Neuschnee laut Prognose zählt zur Hälfte (Setzung, Unsicherheit).</li>
           <li>Pulver: ab 15 cm Neuschnee, wenig Wind, kalt genug.</li></ul>
       </div>
       <div>
@@ -820,8 +822,14 @@ function travel(t) {
   const ch = (P.m[o.c] || '')[t.d]; if (!ch || ch === '.') return null;
   const v = A64.indexOf(ch); return v <= 40 ? v * 3 : 120 + (v - 40) * 8;
 }
-/* Steilste Stelle: SAC-Grad, verschärft durch die Hangneigungskarte (höchstens +5°) */
-const slopeOf = t => t.slopeMap == null ? t.slope : Math.round(Math.max(t.slope, Math.min(t.slopeMap + 2.5, t.slope + 5)));
+/* Steilste Stelle: SAC-Grad, verschärft durch die Hangneigungskarte (höchstens +5°). Ein zusammenhängendes Stück ab RUN_MIN m
+   (t.run: längstes Stück ab 35/40/45°) zählt voll. Strassen sind in der Karte schon herausgerechnet (pipeline/add_terrain.py). */
+const RUN_MIN = 50;
+const runCls = t => !t.run ? 0 : t.run[2] >= RUN_MIN ? 45 : t.run[1] >= RUN_MIN ? 40 : t.run[0] >= RUN_MIN ? 35 : 0;
+const slopeMapOf = t => t.slopeMap == null ? t.slope : Math.round(Math.max(t.slope, Math.min(t.slopeMap + 2.5, t.slope + 5)));
+const slopeOf = t => Math.max(slopeMapOf(t), runCls(t));
+const wdOf = d => 'SoMoDiMiDoFrSa'.substr(new Date(d + 'T12:00:00Z').getUTCDay() * 2, 2);
+const dayAdd = (iso, k) => zd(new Date(Date.parse(iso + 'T12:00:00Z') + k * 864e5));
 const merc = (la, lo) => [lo * 20037508.34 / 180, Math.log(Math.tan((90 + la) * Math.PI / 360)) * 6378137];
 const guruUrl = t => { const [x, y] = merc(t.summit[0], t.summit[1]); return `https://www.skitourenguru.ch/?x=${Math.round(x)}&y=${Math.round(y)}&z=14&epsg=3857`; };
 /* Polyline (Google, 5 Stellen) -> [[lat, lon], …] */
@@ -875,24 +883,41 @@ function snowMapFor(t) {
   const m = C.snowmap && C.snowmap.tours && C.snowmap.tours[t.id];
   return m ? {start:m[0], top:m[1], min:m[2], mean:m[3], max:m[4], cov:m[5], hn1:m[6], hn2:m[7], hn3:m[8], st:Array.isArray(m[9]) ? m[9] : null} : null;
 }
-function evalSnow(t) {
-  const m = snowMapFor(t);
-  if (!m) return evalSnowStations(t);
-  const out = {m, f:snowFit(t), score:50, chips:[], gate:null};
+/* Erwarteter Neuschnee vom Datum der Schneekarte bis zum Tourentag (Prognose, Tage davor ganz, am Tourentag die Nacht):
+   am Gipfel, wo die Schneefallgrenze unter dem Gipfel liegt, am Start, wo sie unter dem Start liegt. null = Tag der Karte. */
+function snowAdd(t, day) {
+  const hv = C.snowmap && C.snowmap.hnValid; if (!hv || !day) return null;
+  const hnDay = zd(new Date(hv)); if (!(day > hnDay)) return null;
+  const P = C.wx.points[wxKey(t)] || {};
+  let top = 0, start = 0;
+  const one = (W, s) => { if (!W || W.flMin == null || !s) return; if (W.flMin < t.elev - 150) top += s; if (W.flMin < t.startElev) start += s; };
+  for (let d = hnDay, i = 0; d < day && i < 10; d = dayAdd(d, 1), i++) { const W = P[d]; one(W, W && (W.prDay ?? W.pr ?? 0)); }
+  const W0 = P[day]; one(W0, W0 && (W0.prNight ?? 0));
+  return {top:Math.round(top), start:Math.round(start), hnDay};
+}
+/* Schnee entlang der Route (SLF-Schneekarte). Für Tage nach der Karte zählt erwarteter Neuschnee zur Hälfte (Setzung, Unsicherheit). */
+function evalSnow(t, day) {
+  const m0 = snowMapFor(t);
+  if (!m0) return evalSnowStations(t);
+  const a = snowAdd(t, day), ht = a ? Math.round(a.top / 2) : 0, hs = a ? Math.round(a.start / 2) : 0, hm = Math.round((ht + hs) / 2);
+  const m = hm >= 3 ? {...m0, start:m0.start + hs, top:m0.top + ht, mean:m0.mean + hm, min:m0.min + Math.min(hs, ht), cov:Math.min(100, m0.cov + hm * 4)} : m0;
+  const out = {m, m0, add:a, addMean:hm >= 3 ? hm : 0, score:50, chips:[], gate:null, f:snowFit(t)};
+  const est = hm >= 3 ? `${wdOf(day)} ca. Ø ${m.mean} cm, heute ${m0.mean} cm` : '';
   // Rot: zu wenig Schnee
   if (m.mean < 15 || m.cov < 40 || (m.start < 5 && m.mean < 25)) {
-    out.gate = 'bad'; out.chips.push([`Zu wenig Schnee (Ø ${m.mean} cm, ${m.cov} % bedeckt)`, 'alert']);
+    out.gate = 'bad'; out.chips.push([est ? `Zu wenig Schnee: ${est}` : `Zu wenig Schnee (Ø ${m.mean} cm, ${m.cov} % bedeckt)`, 'alert']);
   } else {
     // Orange: knapp (Frühwinter-typisch)
     const why = [];
-    if (m.mean < 40) why.push(`nur Ø ${m.mean} cm`);
+    if (m.mean < 40 && !est) why.push(`nur Ø ${m.mean} cm`);
     if (m.cov < 80) why.push('Lücken');
     if (m.min < 10) why.push('Steine möglich');
     if (m.start < 10) why.push(m.start < 5 ? 'Start ohne Schnee, Ski tragen' : 'wenig am Start');
     if (m.top < 20) why.push('oben wenig');
+    if (why.length && est) why.unshift(est);
     if (why.length) { out.gate = 'mid'; out.chips.push([`Schnee knapp: ${why.join(', ')}`, 'warn']); }
   }
-  if (m.hn2 != null && m.hn2 >= 1) out.chips.push([`Neuschnee der letzten 3 Tage: ${m.hn3 ?? m.hn2} cm`, m.hn3 >= 40 ? 'alert' : m.hn2 >= 20 ? 'warn' : '']);
+  out.est = est;
   out.score = Math.round(0.6 * clamp((m.mean - 10) * 2, 0, 100) + 0.4 * clamp((m.cov - 50) * 2, 0, 100));
   return out;
 }
@@ -961,11 +986,12 @@ function evalAval(t, day, Lx) {
   const adj = mg >= 3 ? 0 : mg >= 0 ? -(3 - mg) * 5 : -15 + mg * 8;
   out.score = clamp(base + adj, 0, 100);
   out.amp = (L >= 3.67 || mg < -1.5) ? 'bad' : (mg < 1.5 || L >= 2.67) ? 'mid' : 'good';
-  const types = b.pr.map(p => p.t);
+  // Hinweise nur für Probleme, deren Höhenband die Tour berührt
+  const types = b.pr.filter(p => (p.lo == null || t.elev >= +p.lo) && (p.hi == null || t.startElev <= +p.hi)).map(p => p.t);
   if (types.includes('wind_slab')) out.chips.push(['Triebschnee: frische Verwehungen meiden', 'warn']);
   if (types.includes('wet_snow')) out.chips.push(['Nassschnee: früh los, mittags zurück', 'warn']);
   if (types.includes('gliding_snow')) out.chips.push(['Gleitschnee: nicht unter Rissen aufhalten', '']);
-  if (types.includes('persistent_weak_layers')) out.chips.push(['Altschnee: schwache Schicht, grosse Steilhänge meiden', 'warn']);
+  if (types.includes('persistent_weak_layers')) out.chips.push(['Altschnee: grosse Steilhänge meiden', 'warn']);
   return out;
 }
 
@@ -1006,15 +1032,15 @@ function evalWx(t, day, av) {
   out.wind = cat;
   if (W.sun < 1.5 && W.low > 0.5) { s -= 10; out.chips.push(['Nebel, schlechte Sicht', 'warn']); }
   const snowFall = (W.flMin != null && W.flMin < t.elev - 150) ? (W.prNight + W.pr) : 0;
-  if (snowFall >= 3) out.chips.push([`Schneefall: ca. ${Math.round(snowFall)} cm`, 'warn']);
+  out.snowy = W.flMin != null && W.flMin < t.elev - 150;
   const recent = av.b && av.b.wx.length ? (bulNs(av.b.wx[av.b.wx.length - 1], t.elev) || 0) : 0;
   const sm = snowMapFor(t), hn2 = sm && sm.hn2 != null ? sm.hn2 : 0;
-  if (w >= 30 && (snowFall >= 5 || recent >= 10 || hn2 >= 10)) out.chips.push(['Wind und Neuschnee: frischer Triebschnee', 'alert']);
+  if (w >= 30 && (snowFall >= 5 || (sm ? hn2 >= 10 : recent >= 10))) out.chips.push(['Wind und Neuschnee: frischer Triebschnee', 'alert']);
   else if (w >= 40) out.chips.push(['Starker Wind: Triebschnee möglich', 'warn']);
   if (W.fl != null && W.fl > t.elev + 300 && W.tmax > 3) { s -= 5; out.chips.push(['Warm: Schnee ab Mittag nass, früh zurück', 'warn']); }
   if (W.t9 != null && w >= 10) {
     const v = w ** 0.16, wc = 13.12 + 0.6215 * W.t9 - 11.37 * v + 0.3965 * W.t9 * v;
-    if (wc <= -15) out.chips.push([`Eisig: gefühlt ${Math.round(wc)}°`, wc <= -25 ? 'alert' : 'warn']);
+    if (wc <= -15) out.chips.push([`Eisig: gefühlt −${Math.abs(Math.round(wc))}°`, wc <= -25 ? 'alert' : 'warn']);
   }
   out.score = clamp(s, 0, 100);
   const k = DAYS.indexOf(day);
@@ -1043,7 +1069,7 @@ function evalWx(t, day, av) {
    danach dazu: ab der halben kritischen Menge ⅓ Stufe, ab ⅔ zwei Drittel, ab der ganzen eine Stufe, ab der doppelten 1⅓.
    Dazu Sturm auf lockeren Schnee, Regen auf Schnee und die Tendenz im Bulletin. Die Schätzung wirkt nur nach oben (ausser die
    Tendenz sagt "nimmt ab") und ersetzt kein Bulletin.
-   Rückgabe {lo, hi, L0, cls: 'stabil' | 'leicht' | 'stark', S3, Sa, wl, krit, rain, tu} oder null (Tag im Bulletin). */
+   Rückgabe {lo, hi, L0, cls: 'stabil' | 'leicht' | 'stark', S3, Sa, wl, wlD (Tag des stärksten Winds), krit, rain, tu} oder null (Tag im Bulletin). */
 function avOutlook(t, day, av) {
   const bd = bulletinDay();
   if (!(day > bd) || !av || av.Lb == null) return null;
@@ -1067,7 +1093,7 @@ function avOutlook(t, day, av) {
   // 72 h vor dem Tourentag: drei ganze Tage und die Nacht davor. Vergangene Tage aus der SLF-Neuschneekarte entlang der Route.
   const win = [sh(day, -3), sh(day, -2), sh(day, -1)];
   const past = hnDay && sm && sm.hn1 != null ? win.filter(d => d < hnDay).length : 0;
-  let Sb = past ? ([sm.hn1, sm.hn2, sm.hn3][past - 1] ?? sm.hn1) : 0, Sa = 0, cum = Sb, wl = 0, wlNew = 0, rain = 0;
+  let Sb = past ? ([sm.hn1, sm.hn2, sm.hn3][past - 1] ?? sm.hn1) : 0, Sa = 0, cum = Sb, wl = 0, wlD = null, wlNew = 0, rain = 0;
   for (const d of win) {
     const W = P[d];
     let s = 0;
@@ -1076,12 +1102,12 @@ function avOutlook(t, day, av) {
     else if (bw[d]) s = bulNs(bw[d], t.elev) || 0;
     if (d > bd) Sa += s; else Sb += s;
     cum += s;
-    if (cum >= 5 && d >= bd) { const w = wDay(d); wl = Math.max(wl, w); if (d > bd) wlNew = Math.max(wlNew, w); }
+    if (cum >= 5 && d >= bd) { const w = wDay(d); if (w > wl) { wl = w; wlD = d; } if (d > bd) wlNew = Math.max(wlNew, w); }
     if (d > bd && W && (W.prDay ?? W.pr ?? 0) >= 5 && W.fl != null && W.fl >= t.elev) rain = Math.max(rain, W.prDay ?? W.pr);
   }
   const WD0 = P[day], sD = snowy(WD0) ? (WD0.prNight ?? 0) : 0;
   Sa += sD; cum += sD;
-  if (cum >= 5) { const w = ridgeWind(t, day).w; wl = Math.max(wl, w); wlNew = Math.max(wlNew, w); }
+  if (cum >= 5) { const w = ridgeWind(t, day).w; if (w > wl) { wl = w; wlD = day; } wlNew = Math.max(wlNew, w); }
   if (WD0 && WD0.pr >= 3 && WD0.fl != null && WD0.fl >= t.elev) rain = Math.max(rain, WD0.pr);
   const S3 = Math.round(Sb + Sa), krit = wl >= 40 ? 15 : wl >= 20 ? 25 : 35, d3 = 1/3, L0 = av.Lb;
   const q = Sa / krit, bump = q >= 2 ? 4 * d3 : q >= 1 ? 1 : q >= 2/3 ? 2 * d3 : q >= 0.5 ? d3 : 0;
@@ -1097,7 +1123,7 @@ function avOutlook(t, day, av) {
   const lo = clamp(L0 + tu * d3, 1, 5);
   const hi = clamp(Math.max(L0, Lns) + (rain >= 5 ? 2 * d3 : 0) + (tu > 0 ? d3 : 0), lo, 5);
   const span = Math.max(hi, L0) - Math.min(lo, L0);
-  return {lo, hi, L0, cls: span >= 0.66 ? 'stark' : span >= 0.33 ? 'leicht' : 'stabil', S3, Sa: Math.round(Sa), wl, krit, rain: Math.round(rain), tu};
+  return {lo, hi, L0, cls: span >= 0.66 ? 'stark' : span >= 0.33 ? 'leicht' : 'stabil', S3, Sa: Math.round(Sa), wl, wlD, krit, rain: Math.round(rain), tu};
 }
 
 /* Pulver wahrscheinlich: mindestens 15 cm Neuschnee (fresh: SLF 72 h entlang der Route, nach dem Bulletin die 72 h vor dem
@@ -1125,7 +1151,7 @@ function evalTour(t, day) {
     const av = ao ? evalAval(t, day, (ao.lo + ao.hi) / 2) : av0;
     const avHi = ao ? evalAval(t, day, ao.hi) : av, avLo = ao ? evalAval(t, day, ao.lo) : av;
     const wx = evalWx(t, day, av);
-    const sn = evalSnow(t);
+    const sn = evalSnow(t, day);
     const g = GRADE[t.grade] ?? 2;
     // Niveau = ganze Stufe: WS umfasst WS-, WS und WS+ (ZS- gehört zu ZS). Leichtere Stufen etwas weniger Punkte.
     const tooHard = g > S.lvl + 0.34, gLo = S.lvl - 0.34;
@@ -1154,7 +1180,7 @@ function evalTour(t, day) {
     const lead = Math.round((Date.parse(day + 'T12:00:00Z') - Date.parse(zd(new Date()) + 'T12:00:00Z')) / 864e5);
     const fresh = ao ? ao.S3 : lead <= 1 && sn.m && sn.m.hn3 != null ? sn.m.hn3 : 0;
     const pow = powderOf(t, day, wx, sn, fresh);
-    return {t, tr, dr, av, av0, avHi, ao, wx, sn, dScore, tScore, tot, lo, hi, pv, ns, fresh, pow, verdict, tooHard, above, far, short, long, glacier, noLoc, hidden: tooHard || far || short || long || glacier};
+    return {t, day, tr, dr, av, av0, avHi, ao, wx, sn, dScore, tScore, tot, lo, hi, pv, ns, fresh, pow, verdict, tooHard, above, far, short, long, glacier, noLoc, hidden: tooHard || far || short || long || glacier};
   }
 }
 /* RUNNER:END */
@@ -1172,74 +1198,104 @@ const scoreHTML = (r, title) => {
   const u = aoUnsure(r), ttl = u ? aoTitle(r) : title;
   return `<div class="score ${r.verdict}${r.pv ? ' pv' : ''}${u ? ' ao' : ''}"${ttl ? ` title="${esc(ttl)}"` : ''}>${r.pv ? '≈' : ''}${r.tot}${u ? '<i class="aw" aria-hidden="true">!</i>' : ''}</div>`;
 };
-const windWord = w => w < 20 ? 'wenig' : w < 40 ? 'mässigem' : w < 60 ? 'starkem' : w < 75 ? 'stürmischem' : 'Sturm-';
-/* Warum sich die Lawinenlage bis zum Tourentag ändern kann, in einem Satz */
+const windNoun = w => w < 40 ? 'mässiger Wind' : w < 60 ? 'starker Wind' : w < 75 ? 'stürmischer Wind' : 'Sturm';
+/* Warum sich die Lawinenlage bis zum Tourentag ändern kann, mit Tagen: "Fr–Sa ca. 15 cm Neuschnee, Fr starker Wind (50 km/h)" */
 function aoWhy(r) {
-  const a = r.ao, why = [];
-  if (a.Sa >= 5) why.push(`ca. ${a.Sa} cm Neuschnee${a.wl >= 20 ? ` bei ${windWord(a.wl)}${a.wl >= 75 ? '' : ' '}Wind (${a.wl} km/h)` : ', wenig Wind'}`);
-  else if (a.wl >= 50) why.push(`Sturm (${a.wl} km/h) verfrachtet den lockeren Schnee`);
-  if (a.rain >= 5) why.push(`Regen bis über ${r.t.elev} m (ca. ${a.rain} mm): Nassschneelawinen`);
+  const a = r.ao, wd = wdOf(r.day), why = [];
+  const from = [dayAdd(bulletinDay(), 1), dayAdd(r.day, -3)].sort()[1];
+  const wind = a.wl >= 20 && a.wlD ? `${wdOf(a.wlD)} ${windNoun(a.wl)} (${a.wl} km/h)` : '';
+  if (a.Sa >= 5) why.push(`${from < r.day ? `${wdOf(from)}–${wd}` : `Nacht auf ${wd}`} ca. ${a.Sa} cm Neuschnee`, wind || 'wenig Wind');
+  else if (a.wl >= 50) why.push(`${wind} verfrachtet lockeren Schnee`);
+  if (a.rain >= 5) why.push(`Regen bis über ${r.t.elev} m (ca. ${a.rain} mm)`);
   if (a.tu > 0) why.push('SLF erwartet steigende Gefahr');
   else if (a.tu < 0) why.push('SLF erwartet sinkende Gefahr');
   return why.join(', ');
 }
+/* Steilheit in einer Zeile: Stufe der Zeile, Text. Quelle in Klammern nur, wenn das Stück am Stück (Karte) die Zahl bestimmt. */
+function steepPoint(r) {
+  const {t, av, ao} = r, sl = av.slope ?? slopeOf(t), lim = Math.round(av.allowed), rc = runCls(t);
+  const src = rc > slopeMapOf(t) ? ` (Hangneigungskarte: ${t.run[(rc - 35) / 5]} m am Stück über ${rc}°)` : '';
+  let k = av.margin < -1.5 ? 'bad' : av.margin < 1.5 ? 'warn' : 'good';
+  let s = `${k === 'bad' ? 'Zu steil' : k === 'warn' ? 'Knapp' : 'Steilheit passt'}: steilste Stelle ca. ${sl}°, vertretbar bis ${lim}°${src}`;
+  // Ausblick: hält die Tour auch bei der oberen Schätzung der Gefahr?
+  if (k !== 'bad' && ao && ao.cls !== 'stabil' && r.avHi && ao.hi > av.L + 0.1) {
+    const hm = r.avHi.margin, hl = Math.round(r.avHi.allowed), lv = lvTxt(ao.hi);
+    if (hm >= 1.5) s += `; auch bei ${lv} ok`;
+    else if (hm < -1.5) { s += `; bei ${lv} zu steil (vertretbar bis ${hl}°)`; k = 'warn'; }
+    else s += `; bei ${lv} knapp (vertretbar bis ${hl}°)`;
+  }
+  return [k, s];
+}
 function pointsOf(r) {
-  const {t, av, wx, sn} = r, W = wx.W, K = wx.K, P = {bad:[], warn:[], good:[], info:[]};
+  const {t, av, wx, sn} = r, W = wx.W, K = wx.K, P = {bad:[], warn:[], good:[], info:[]}, wday = wdOf(r.day);
   const cl = c => c === 'alert' ? 'bad' : c === 'warn' ? 'warn' : 'info';
   const add = (k, s) => { if (s && !P[k].includes(s)) P[k].push(s); };
-  // Lawinen: Stufe und ob die Route durch die Gefahrenstellen führt
-  const ao = r.ao && r.ao.cls !== 'stabil' ? r.ao : null, wdn = DAYS[S.day] ? WD[new Date(DAYS[S.day] + 'T12:00:00').getDay()] : '';
-  if (ao && av.L != null) add(ao.cls === 'stark' ? 'warn' : 'info', `Lawinenlage bis ${wdn} ${ao.cls === 'stark' ? 'unsicher' : 'leicht verändert'}: ${aoWhy(r) || 'Wetter bis dann'}. Geschätzt Stufe ${aoBand(ao)} statt ${lvTxt(ao.L0)} (Faustregel, kein Bulletin)`);
+  // Lawinen: eine Zeile mit der Stufe (nach dem Bulletin geschätzt), eine mit dem Grund, eine zur Steilheit
+  const ao = r.ao && r.ao.cls !== 'stabil' ? r.ao : null, bulTxt = `Lawinenbulletin für ${wday}: ${wdOf(dayAdd(r.day, -1))} 17 Uhr`;
   if (av.L == null) add('warn', 'Lawinen: keine Angabe für diese Höhe, Bulletin lesen');
   else {
-    const lv = ao ? `Lawinen ca. ${aoBand(ao)} (Schätzung für ${wdn}, aktuelles Bulletin ${lvTxt(ao.L0)})` : `Lawinen ${lvTxt(av.main)} (${DNAME[Math.round(av.main)]})`, ok = av.amp === 'good';
-    if (av.flag === 'out') add(ok ? 'good' : 'warn', `${lv}: Route ausserhalb der Gefahrenstellen`);
-    else if (av.flag === 'asp') add(ok ? 'good' : 'warn', `${lv}: Gefahrenstellen meist in anderen Hängen`);
-    else if (av.core && !ok) add(av.L >= 3.67 ? 'bad' : 'warn', `${lv}: Route führt durch Gefahrenstellen`);
-    else add(ok ? 'good' : av.L >= 3.67 ? 'bad' : 'warn', `${lv}${ok ? ': für diese Route ok' : ''}`);
+    const lv = ao ? `Lawinen ${wday} ca. ${aoBand(ao)} (Schätzung, aktuelles Bulletin ${lvTxt(ao.L0)})` : `Lawinen ${lvTxt(av.main)} (${DNAME[Math.round(av.main)]})`, ok = av.amp === 'good';
+    let k, s;
+    if (av.flag === 'out') [k, s] = [ok ? 'good' : 'warn', `${lv}: Route ausserhalb der Gefahrenstellen`];
+    else if (av.flag === 'asp') [k, s] = [ok ? 'good' : 'warn', `${lv}: Gefahrenstellen meist in anderen Hängen`];
+    else if (av.core && !ok) [k, s] = [av.L >= 3.67 ? 'bad' : 'warn', `${lv}: Route führt durch Gefahrenstellen`];
+    else [k, s] = [ok ? 'good' : av.L >= 3.67 ? 'bad' : 'warn', `${lv}${ok ? ': für diese Route ok' : ''}`];
+    if (ao && ao.cls === 'stark' && k === 'good') k = 'warn';      // unsichere Lage: nicht grün
+    add(k, s);
+    if (ao) add(ao.cls === 'stark' ? k : 'info', `Grund: ${aoWhy(r) || 'Wetter bis dann'}. ${bulTxt}`);
     if (av.core) add('info', `Gefahrenstellen: ${gefTxt(av.core)}`);
-    const sl = av.slope ?? t.slope, lim = Math.round(av.allowed);
-    if (av.margin < -1.5) add('bad', `Zu steil für diese Lage: bis ${sl}°, vertretbar bis ${lim}°`);
-    else if (av.margin < 1.5) add('warn', `Steilste Stelle ${sl}°: knapp an der Grenze (${lim}°)`);
-    else add('good', `Steilheit passt: bis ${sl}°, vertretbar bis ${lim}°`);
-    // Ausblick: hält die Tour auch, wenn die Gefahr auf die obere Schätzung steigt?
-    if (ao && r.avHi && ao.hi > av.L + 0.1) {
-      const hl = Math.round(r.avHi.allowed);
-      if (r.avHi.margin >= 1.5) add('good', `Flach genug, auch wenn die Gefahr auf ${lvTxt(ao.hi)} steigt (vertretbar bis ${hl}°)`);
-      else if (r.avHi.margin < -1.5 && av.margin >= -1.5) add('warn', `Steigt die Gefahr auf ${lvTxt(ao.hi)}, ist die Tour zu steil (vertretbar bis ${hl}°)`);
-    }
+    add(...steepPoint(r));
   }
-  av.chips.forEach(([s, c]) => add(cl(c), s));
-  if (!r.pv && DAYS[S.day] > bulletinDay()) add('info', 'Lawinenbulletin für diesen Tag kommt am Vorabend um 17 Uhr');
-  if (!ao && r.ns >= 5) add('info', `Bis dann ca. ${r.ns} cm Neuschnee`);
+  const rank = {alert:3, warn:2, '':1}, pr = av.chips.map(x => [...x]), tw = wx.chips.find(([s]) => /Triebschnee/.test(s));
+  if (tw) { const i = pr.findIndex(([s]) => /^Triebschnee/.test(s)), x = [tw[1] === 'alert' ? 'Triebschnee: frisch durch Wind und Neuschnee, Verwehungen meiden' : 'Triebschnee möglich (starker Wind)', tw[1]];
+    if (i >= 0) pr[i] = rank[x[1]] >= rank[pr[i][1]] ? x : pr[i]; else pr.unshift(x); }
+  if (pr.length) add(cl(pr.reduce((a, x) => rank[x[1]] > rank[a] ? x[1] : a, '')), pr.map(x => x[0]).join('. '));
+  if (!ao && !r.pv && r.day > bulletinDay()) add('info', bulTxt);
   // Erster schöner Tag nach Neuschnee: viele Unfälle (Pulverlust, Lage noch nicht gesetzt)
   if (W && W.pr < 1 && W.sun >= 4 && r.fresh >= 20) {
-    const Pv = (C.wx.points[wxKey(t)] || {})[zd(new Date(Date.parse(DAYS[S.day] + 'T12:00:00Z') - 864e5))];
+    const Pv = (C.wx.points[wxKey(t)] || {})[dayAdd(r.day, -1)];
     if (Pv ? (Pv.prDay ?? Pv.pr ?? 0) >= 3 || Pv.sun < 2 : (sn.m && sn.m.hn1 >= 10))
       add('info', 'Erster schöner Tag nach Neuschnee: typischer Unfalltag. Flache Hänge wählen, Abstände halten');
   }
-  if (t.steep && t.steep[2] >= 60) add('warn', `Steile Stellen: ${t.steep[2]} m über 40°`);
-  // Schnee
+  // Schnee: Schneehöhe und eine Zeile Neuschnee (gemessen seit …, erwartet bis zum Tourentag)
   if (r.pow) add('good', `Pulver: ca. ${r.pow} cm Neuschnee, wenig Wind`);
-  if (sn.m && !sn.gate) add('good', `Genug Schnee: Ø ${sn.m.mean} cm`);
+  if (sn.m && !sn.gate) add('good', sn.est ? `Genug Schnee: ${sn.est}` : `Genug Schnee: Ø ${sn.m.mean} cm`);
   else if (sn.s0 && !sn.gate) add('good', `Schnee ok: Start ca. ${sn.s0.lo}–${sn.s0.hi} cm, oben ${sn.s1.lo}–${sn.s1.hi} cm`);
-  sn.chips.forEach(([s, c]) => { if (!(r.pow && /^Neuschnee/.test(s))) add(cl(c), s); });
-  // Wetter und Wind
+  sn.chips.forEach(([s, c]) => add(cl(c), s));
+  const m0 = sn.m0 || sn.m, past = m0 && m0.hn2 != null ? (m0.hn3 ?? m0.hn2) : 0, fut = ao || !sn.add ? 0 : sn.add.top;
+  if (!r.pow && (past >= 3 || fut >= 3)) {
+    const p = [];
+    const hv = C.snowmap && C.snowmap.hnValid ? zd(new Date(C.snowmap.hnValid)) : null;
+    if (past >= 3) p.push(`${past} cm ${hv ? 'seit ' + wdOf(dayAdd(hv, -3)) : 'in den letzten 3 Tagen'}`);
+    if (fut >= 3) p.push(`bis ${wday} ca. ${fut} cm${past >= 3 ? ' dazu' : ''}`);
+    add(past + fut >= 40 ? 'bad' : past + fut >= 20 ? 'warn' : 'info', `Neuschnee: ${p.join(', ')}`);
+  }
+  // Wetter und Wind am Tourentag in einer Zeile
+  const wp = [], fog = wx.chips.some(([s]) => /^Nebel/.test(s));
   if (W) {
-    if (W.pr >= 1) add('warn', W.flMin != null && W.flMin < 1800 ? 'Schneefall tagsüber' : 'Niederschlag tagsüber');
-    else if (W.sun >= 4.5) add('good', `Sonnig (${Math.round(W.sun)} h Sonne)`);
-    else if (W.sun >= 2.5) add('info', 'Teils sonnig');
-    else add('info', 'Bewölkt');
+    if (W.pr >= 1) wp.push([wx.snowy ? `Schneefall tagsüber ca. ${Math.max(1, Math.round(W.pr))} cm` : W.fl != null && W.fl > t.elev ? 'Regen tagsüber' : 'Niederschlag tagsüber', 'warn']);
+    else if (W.sun >= 4.5) wp.push([`sonnig (${Math.round(W.sun)} h Sonne)`, 'good']);
+    else if (W.sun >= 2.5) wp.push(['teils sonnig', 'info']);
+    else if (!fog) wp.push(['bewölkt', 'info']);
+    if (fog) wp.push(['Nebel', 'warn']);
   }
   if (K) {
-    if (K.w >= 60) add('bad', `Sturm am Gipfel: ${K.w} km/h, Böen ${K.g}`);
-    else if (K.w >= 40 || K.g >= 70) add('warn', `Starker Wind am Gipfel: ${K.w} km/h, Böen ${K.g}`);
-    else if (K.w >= 25 || K.g >= 50) add('warn', `Wind am Gipfel: ${K.w} km/h, Böen ${K.g}`);
-    else if (K.w < 20) add('good', `Wenig Wind am Gipfel (${K.w} km/h)`);
-    else add('info', `Wind am Gipfel ${K.w} km/h`);
+    if (K.w >= 60) wp.push([`Sturm am Gipfel ${K.w} km/h (Böen ${K.g})`, 'bad']);
+    else if (K.w >= 40 || K.g >= 70) wp.push([`starker Wind am Gipfel ${K.w} km/h (Böen ${K.g})`, 'warn']);
+    else if (K.w >= 25 || K.g >= 50) wp.push([`Wind am Gipfel ${K.w} km/h (Böen ${K.g})`, 'warn']);
+    else if (K.w < 20) wp.push([`wenig Wind am Gipfel (${K.w} km/h)`, 'good']);
+    else wp.push([`Wind am Gipfel ${K.w} km/h`, 'info']);
   }
-  wx.chips.forEach(([s, c]) => add(cl(c), s));
-  if (W && W.t9 != null) add('info', `Morgens ${W.t9 > 0 ? '+' : W.t9 < -0.5 ? '−' : ''}${Math.abs(Math.round(W.t9))}°${W.fl != null ? `, Nullgradgrenze ${Math.round(W.fl / 50) * 50} m` : ''}`);
+  if (wp.length) {
+    const k = ['bad', 'warn', 'good', 'info'].find(k => wp.some(x => x[1] === k)), s = wp.map(x => x[0]).join(', ');
+    add(k, s[0].toUpperCase() + s.slice(1));
+  }
+  // Temperatur in einer Zeile: Eisig / Warm mit Morgentemperatur und Nullgradgrenze
+  const tc = wx.chips.filter(([s]) => /^(Eisig|Warm)/.test(s));
+  wx.chips.forEach(([s, c]) => { if (!/^(Nebel|Eisig|Warm)|Triebschnee/.test(s)) add(cl(c), s); });
+  const tm = W && W.t9 != null ? `morgens ${W.t9 > 0 ? '+' : W.t9 < -0.5 ? '−' : ''}${Math.abs(Math.round(W.t9))}°${W.fl != null ? `, Nullgradgrenze ${Math.round(W.fl / 50) * 50} m` : ''}` : '';
+  if (tc.length) add(tc.some(x => x[1] === 'alert') ? 'bad' : 'warn', tc.map(x => x[0]).join('. ') + (tm ? ` (${tm})` : ''));
+  else if (tm) add('info', tm[0].toUpperCase() + tm.slice(1));
   // Tour und Anreise
   if (t.gl) add('warn', hochOf(t) ? `Hochtour: ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km über Gletscher, Seil und Spaltenbergung nötig`
     : `Gletscher: ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km, Spalten möglich`);
@@ -1259,23 +1315,25 @@ function pointsOf(r) {
   if (r.short) add('info', 'Kürzer als gewünscht'); else if (r.long) add('info', 'Länger als gewünscht');
   return P;
 }
-/* Kopfzeile: Fazit in wenigen Worten */
+/* Kopfzeile: Fazit in wenigen Worten. Bei Rot nur die Gründe für Rot, bei Orange die für Orange. */
 function headOf(r) {
-  const {av, sn, wx} = r, why = [];
+  const {av, sn, wx} = r, red = [], mid = [];
   const but = [hochOf(r.t) ? 'Hochtour über Gletscher' : '', r.above ? 'etwas über deinem Niveau' : ''].filter(Boolean).join(', ');
   if (r.verdict === 'good') return ['good', but ? `Gute Verhältnisse, aber: ${but}` : r.pow ? 'Top: Pulver und passende Lawinenlage' : 'Gute Wahl: Verhältnisse passen'];
-  if (av.amp === 'bad') why.push(av.margin < -1.5 ? 'zu steil für die Lawinenlage' : 'Lawinengefahr zu hoch');
-  else if (av.amp === 'mid' && (av.margin < 1.5 || !aoUnsure(r))) why.push(av.margin < 1.5 ? 'Steilhänge knapp an der Grenze' : 'heikle Lawinenlage');
-  if (sn.gate === 'bad') why.push('zu wenig Schnee'); else if (sn.gate === 'mid') why.push('Schnee knapp');
-  if (aoUnsure(r)) why.push('Lawinenlage bis dann unsicher');
-  if (wx.score < 30) why.push('schlechtes Wetter'); else if (r.pv && wx.chance != null && wx.chance < 35) why.push('Wetter unsicher');
-  if (!why.length) why.push(wx.score < 60 ? 'Wetter mässig' : 'einiges passt nicht ganz');
-  return r.verdict === 'bad' ? ['bad', 'Lieber nicht: ' + why.join(', ')] : ['mid', 'Machbar, aber: ' + why.join(', ')];
+  if (av.amp === 'bad') red.push(av.margin < -1.5 ? 'zu steil für die Lawinenlage' : 'Lawinengefahr zu hoch');
+  else if (av.amp === 'mid' && (av.margin < 1.5 || !aoUnsure(r))) mid.push(av.margin < 1.5 ? 'Steilhänge knapp an der Grenze' : 'heikle Lawinenlage');
+  if (sn.gate === 'bad') red.push('zu wenig Schnee'); else if (sn.gate === 'mid') mid.push('Schnee knapp');
+  if (aoUnsure(r)) mid.push('Lawinenlage bis dann unsicher');
+  if (wx.score < 30) red.push('schlechtes Wetter'); else if (r.pv && wx.chance != null && wx.chance < 35) mid.push('Wetter unsicher');
+  if (!mid.length && !red.length) mid.push(wx.score < 60 ? 'Wetter mässig' : 'einiges passt nicht ganz');
+  return r.verdict === 'bad' ? ['bad', 'Lieber nicht: ' + (red.length ? red : mid).join(', ')] : ['mid', 'Machbar, aber: ' + mid.concat(red).join(', ')];
 }
+const SHOWN = {bad:[2, 2], mid:[4, 3], good:[4, 3]};   // höchstens so viele Gut- und Info-Punkte je Urteil
 function sumHTML(r) {
   const P = pointsOf(r), [cls, head] = headOf(r);
   const li = (k, a) => a.map(s => `<li class="${k}">${esc(s)}</li>`).join('');
-  return `<p class="fz ${cls}">${esc(head)}</p><ul class="pts">${li('bad', P.bad)}${li('warn', P.warn)}${li('good', P.good)}${li('info', P.info.slice(0, 4))}</ul>`;
+  const [ng, ni] = SHOWN[r.verdict] || SHOWN.mid;   // rote Karte: Gründe zuerst, weniger Gut und Info
+  return `<p class="fz ${cls}">${esc(head)}</p><ul class="pts">${li('bad', P.bad)}${li('warn', P.warn)}${li('good', P.good.slice(0, ng))}${li('info', P.info.slice(0, ni))}</ul>`;
 }
 /* Stichworte für die beste Tour: "Lawinen 2 · sonnig · wenig Wind · Schnee Ø 80 cm" */
 function factsOf(r) {
@@ -1283,7 +1341,7 @@ function factsOf(r) {
   return [av.L == null ? '' : r.ao && r.ao.cls !== 'stabil' ? `Lawinen ca. ${aoBand(r.ao)} (Schätzung)` : `Lawinen ${lvTxt(av.main)} (${DNAME[Math.round(av.main)]})`,
     W ? (W.pr >= 1 ? 'Niederschlag' : W.sun >= 4.5 ? 'sonnig' : W.sun >= 2.5 ? 'teils sonnig' : 'bewölkt') : '',
     K ? (K.w < 20 ? 'wenig Wind' : `Wind ${K.w} km/h`) : '',
-    sn.m ? `Schnee Ø ${sn.m.mean} cm` : '', r.pow ? `Pulver ca. ${r.pow} cm` : ''].filter(Boolean);
+    sn.m ? `Schnee Ø ${sn.m.mean} cm${sn.addMean ? ' (mit Neuschnee)' : ''}` : '', r.pow ? `Pulver ca. ${r.pow} cm` : ''].filter(Boolean);
 }
 function hoursHTML(W) {
   const hr = (W.hr || []).filter(h => h[1] != null);
@@ -1298,7 +1356,7 @@ function snowDetails(r) {
   const sn = r.sn, f = sn && sn.f;
   const sac = r.t.sac && /^https:\/\/www\.sac-cas\.ch\//.test(r.t.sac) ? `<a href="${esc(r.t.sac)}">SAC-Tourenportal (ExoLabs)</a>` : '';
   if (sn && sn.m) {
-    const m = sn.m, sm = C.snowmap;
+    const m = sn.m0 || sn.m, sm = C.snowmap;
     const st = f ? [['Start', r.t.startLL, r.t.startElev], ['Gipfel', r.t.summit, r.t.elev]].map(([lab, ll, z]) => { const p = snowAt(f, ll, z); return p.ref ? `<li>${lab}: nächste Station ${esc(p.ref.x[0])} (${p.ref.x[3]} m, ${Math.round(p.ref.d)} km) ${p.ref.x[4]} cm, ${esc(p.ref.x[5])}</li>` : ''; }).join('') : '';
     return `<p><b>SLF-Schneekarte entlang der Route${m.st ? `, abgeglichen mit Messstation ${esc(m.st[0])} (${m.st[1]} cm, ${kmTxt(m.st[2])} km vom Start)` : ''}:</b> ${m.min}–${m.max} cm, Ø ${m.mean} cm, ${m.cov} % bedeckt. Start ${m.start} cm, Gipfel ${m.top} cm.</p>
       ${m.hn2 != null ? `<p><b>Neuschnee (SLF):</b> 24 h ${m.hn1 ?? 0} cm, 48 h ${m.hn2} cm, 72 h ${m.hn3 ?? '–'} cm.</p>` : ''}
@@ -1365,9 +1423,11 @@ function detailsHTML(r) {
       <a href="tel:1414">Notruf Rega 1414</a></div>
     </div></div>`;
 }
-const steepTxt = t => { const [a30, a35, a40, a45] = t.steep || []; const p = [];
+const steepTxt = t => { const [a30, a35, a40, a45] = t.steep || []; const p = [], r = t.run || [];
   if (a35) p.push(`${a35} m ab 35°`); if (a40) p.push(`${a40} m ab 40°`); if (a45) p.push(`${a45} m ab 45°`);
-  return p.length ? p.join(', ') : a30 ? `${a30} m 30–35°, nichts steiler` : 'nirgends über 30°'; };
+  const k = r[2] >= 10 ? 2 : r[1] >= 10 ? 1 : r[0] >= 10 ? 0 : -1;
+  return (p.length ? p.join(', ') + (k >= 0 ? `, am Stück höchstens ${r[k]} m über ${35 + 5 * k}°` : '') : a30 ? `${a30} m 30–35°, nichts steiler` : 'nirgends über 30°')
+    + (t.run ? '; Strassen nicht mitgezählt' : ''); };
 /* Wildruhezonen (BAFU/Kantone) und eidg. Wildschutzgebiete entlang der Route */
 const inSeason = (sz, iso) => { const m = /(\d{1,2})\.(\d{1,2})\.\s*-\s*(\d{1,2})\.(\d{1,2})\./.exec(sz || ''); if (!m || !iso) return true;
   const md = +iso.slice(5, 7) * 100 + +iso.slice(8, 10), a = +m[2] * 100 + +m[1], b = +m[4] * 100 + +m[3];

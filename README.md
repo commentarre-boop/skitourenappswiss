@@ -10,12 +10,13 @@ Tourenwetter (trocken und Kammwind unter 40 km/h, aus den Unsicherheitsangaben d
 Bandbreite der Bewertung. Lawinen-Ausblick für Tage nach dem Bulletin: Neuschnee und Wind bis dahin werden mit der
 Faustregel „kritische Neuschneemenge“ (Sturm 10–20 cm, mässiger Wind 20–30 cm, wenig Wind 30–50 cm in 3 Tagen),
 Regen auf Schnee und der Tendenz im Bulletin vorsichtig eingerechnet; ändert sich die Lage deutlich, steht ! bei der
-Wertung. Eine Schätzung, kein Bulletin.
+Wertung. Eine Schätzung, kein Bulletin. Erwarteter Neuschnee zählt beim Schnee zur Hälfte.
 Interaktive Übersichtskarte (Warnregionen nach Gefahrenstufe, alle passenden Touren, Top 10 mit Rang; zuschaltbar
 Skirouten, Hang ab 30° und Wildruhezonen; die gewählte Tour als Linie). Hinweis „Pulver wahrscheinlich“ bei mindestens
 15 cm Neuschnee, wenig Wind und Nullgradgrenze unter dem Gipfel.
 
-Pro Tour: Höhenprofil nach Hangneigung, steilste Stelle aus SAC-Grad und swisstopo-Hangneigungskarte, 3D-Geländeansicht
+Pro Tour: Höhenprofil nach Hangneigung, steilste Stelle aus SAC-Grad und swisstopo-Hangneigungskarte (höchstens +5°,
+bei mindestens 50 m am Stück voll; Strassen zählen nicht), 3D-Geländeansicht
 (Landeskarte Winter/Sommer, Luftbild, Hangneigung ab 30°, SAC-Skirouten, Wildruhezonen), Hinweis auf Wildruhezonen und
 Wildschutzgebiete entlang der Route, Lawinen-Rosette (Expositionen und Höhen der Lawinenprobleme gegenüber der Tour),
 Bewertung der nächsten Tage im Vergleich, Tageslicht mit spätester Startzeit, ÖV-Anreise (nächster Halt, SBB-Fahrplan,

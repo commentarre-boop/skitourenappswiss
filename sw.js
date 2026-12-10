@@ -1,4 +1,4 @@
-const CACHE = 'skitouren-1668d778fb';
+const CACHE = 'skitouren-0ab65c07d8';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'tours.json', 'lines.json', 'wild.json', 'places.json', 'map.json', 'conditions.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'fonts/fonts.css', 'fonts/archivo-latin-1.woff2', 'fonts/archivo-latin-ext-0.woff2', 'fonts/inter-latin-3.woff2', 'fonts/inter-latin-ext-2.woff2'];
