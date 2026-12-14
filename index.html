@@ -364,6 +364,30 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .logf input{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);min-height:40px;width:100%;box-sizing:border-box}
 .logbtns{display:flex;gap:12px;align-items:center}
 .log .note{font-size:12px;margin:6px 0 0}
+/* Tourenfotos (nur auf dem Gerät) */
+.log li{flex-wrap:wrap}
+.log li>span{flex:1 1 0;min-width:0}
+.log .note .linkbtn{min-height:0;padding:0;font-size:inherit}
+.ph-row{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 8px}
+.ph-th,.ph-add{width:56px;height:56px;border-radius:8px;padding:0;flex:none;cursor:pointer;box-sizing:border-box}
+.ph-th{border:0;background:var(--panel2);overflow:hidden}
+.ph-th img{width:100%;height:100%;object-fit:cover;display:block}
+.ph-add{border:1px dashed color-mix(in srgb,var(--acc) 45%,var(--line));background:none;color:var(--acc);display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 11px Inter,sans-serif}
+.ph-add:hover{background:var(--panel2)}
+.ph-add svg{width:20px;height:20px}
+.ph-th:focus-visible,.ph-add:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+li.ph-remind{list-style:none}
+li.ph-remind .hint{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px}
+li.ph-remind .hint span{flex:1 1 240px}
+.phv-st{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.phv-st img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.phv-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:10px;background:rgb(0 0 0/.45);color:#fff;font-size:30px;line-height:1;cursor:pointer}
+.phv-nav:hover{background:rgb(0 0 0/.65)}
+.phv-nav.prev{left:max(8px,env(safe-area-inset-left,0px))}
+.phv-nav.next{right:max(8px,env(safe-area-inset-right,0px))}
+.phv-bar{display:flex;justify-content:center;gap:12px;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.phv-bar .act{min-height:44px}
+.phv-del{color:var(--bad)}
 .done{color:var(--good);font-weight:800;font-size:16px;margin-left:2px;vertical-align:middle}
 li.exp{list-style:none;padding:4px 2px;display:flex;flex-wrap:wrap;gap:6px 18px}
 li.exp .linkbtn{display:inline-flex;gap:6px;align-items:center}
@@ -515,6 +539,12 @@ body.noscroll{overflow:hidden}
   <div id="ov3dMap"></div>
 </div>
 
+<div class="ov3d" id="phv" hidden role="dialog" aria-modal="true" aria-labelledby="phvT">
+  <div class="ov3dh"><h2 id="phvT"></h2><button class="ov3dx" id="phvX" type="button" aria-label="Foto schliessen">×</button></div>
+  <div class="phv-st" id="phvSt"><img id="phvI" alt="" draggable="false"><button class="phv-nav prev" id="phvP" type="button" aria-label="Vorheriges Foto">‹</button><button class="phv-nav next" id="phvN" type="button" aria-label="Nächstes Foto">›</button></div>
+  <div class="phv-bar"><button class="act" id="phvS" type="button"></button><button class="act phv-del" id="phvD" type="button"></button></div>
+</div>
+
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -536,7 +566,8 @@ delete S.favOnly;
 const okId = id => typeof id === 'string' && /^[\w-]{1,40}$/.test(id) && !/^(__proto__|constructor|prototype)$/.test(id);
 function normLog(log) { const o = {}, src = log && typeof log === 'object' && !Array.isArray(log) ? log : {};
   for (const [id, a] of Object.entries(src)) { if (!okId(id) || !Array.isArray(a)) continue;
-    const e = a.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.d)).map(x => ({d:x.d, n:String(x.n || '').slice(0, 300), ...(x.k ? {k:String(x.k).slice(0, 200)} : {})})).sort((x, y) => y.d.localeCompare(x.d));
+    const e = a.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.d)).map(x => { const p = Array.isArray(x.p) ? [...new Set(x.p.filter(okId))].slice(0, 30) : [];
+      return {d:x.d, n:String(x.n || '').slice(0, 300), ...(x.k ? {k:String(x.k).slice(0, 200)} : {}), ...(p.length ? {p} : {})}; }).sort((x, y) => y.d.localeCompare(x.d));
     if (e.length) o[id] = e; }
   return o; }
 S.log = normLog(S.log);
@@ -547,7 +578,7 @@ if (!S.lay3d || typeof S.lay3d !== 'object') S.lay3d = {slope:true, ski:true, wi
 if (S.lay3d.wild === undefined) S.lay3d.wild = true;
 if (!S.lay2d || typeof S.lay2d !== 'object') S.lay2d = {ski:true, slope:false, wild:false};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({loc:S.loc, dayIso:DAYS[S.day] || S.dayIso, lvl:S.lvl, drive:S.drive, minH:S.minH, maxH:S.maxH, minHm:S.minHm, maxHm:S.maxHm,
-  mode:S.mode, gt:S.gt, w:S.w, wv:W_VER, fav:S.fav, view:S.view, log:S.log, gps:S.gps, base3d:S.base3d, lay3d:S.lay3d, lay2d:S.lay2d, notify:S.notify, theme:S.theme})); } catch(e) {} syncRunner(); };
+  mode:S.mode, gt:S.gt, w:S.w, wv:W_VER, fav:S.fav, view:S.view, log:S.log, gps:S.gps, base3d:S.base3d, lay3d:S.lay3d, lay2d:S.lay2d, notify:S.notify, theme:S.theme, phBk:S.phBk})); } catch(e) {} syncRunner(); };
 
 let T = [], P = null, MAP = null, C = null, DAYS = [], RES = [], LINES = null, linesP = null, WILD = {z:{}, j:{}};
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
@@ -653,7 +684,7 @@ const saveLive = () => { const td = zd(new Date());
   try { localStorage.removeItem('skitourenplaner.live.v2'); localStorage.setItem(LIVE_KEY, JSON.stringify({...C, wx:{...C.wx, points:LIVE_PTS}})); } catch(e) { try { localStorage.removeItem(LIVE_KEY); } catch(e2) {} } };
 const loadLines = () => LINES ? Promise.resolve(LINES) : (linesP ||= getJSON('lines.json').then(j => { LINES = j; fillProfiles(); return j; }).catch(e => { linesP = null; throw e; }));
 Promise.all(['tours.json','places.json','map.json','conditions.json'].map(getJSON).concat(getJSON('wild.json').catch(() => null))).then(([t, p, m, c, w]) => {
-  T = expandTours(t); P = p; MAP = m; C = unpackCond(c); if (w && w.z) WILD = w;
+  T = expandTours(t); P = p; MAP = m; C = unpackCond(c); BASE_GEN = c.generated || ''; if (w && w.z) WILD = w;
   P.byName = new Map(P.origins.map(o => [o.n, o]));
   if (LIVE_OK) {
     try { const cached = JSON.parse(localStorage.getItem(LIVE_KEY) || 'null'); if (cached && cached.generated > C.generated && cached.snowmap && cached.snowmap.v === 2) { LIVE_PTS = cached.wx.points || {}; C = {...cached, wx:{...cached.wx, points:mergePts(C.wx.points, LIVE_PTS)}}; LIVE.at = new Date(cached.generated); LIVE.state = 'cache'; } } catch(e) {}
@@ -663,7 +694,8 @@ Promise.all(['tours.json','places.json','map.json','conditions.json'].map(getJSO
   // Favoriten und Tourenbuch von Touren, die in diesen Daten fehlen, bleiben gespeichert (nur nicht angezeigt)
   setupDays(); setupControls(); setupFold(); paintRanges(); update(); openFromHash();
   loadLines().catch(() => {});
-  if (LIVE_OK) { setupNative(); refreshLive(); if (S.loc) liveTravelFor(P.byName.get(S.loc)); }
+  if (PH_OK) phLoadMeta().then(() => update());
+  if (LIVE_OK) { setupNative(); refreshLive(); setupAutoRefresh(); if (S.loc) liveTravelFor(P.byName.get(S.loc)); }
 }).catch(err => {
   $('#best').innerHTML = `<div class="empty">Die Daten konnten nicht geladen werden (${esc(err.message)}). Bitte Seite neu laden.</div>`;
   $('#status').textContent = 'Keine Daten';
@@ -1561,9 +1593,10 @@ function descHTML(t) {
 function logHTML(t) {
   const e = S.log[t.id] || [], today = zd(new Date());
   return `<div class="log"><div class="loghead"><b>Tourenbuch</b><button class="linkbtn" type="button" data-logadd="${t.id}">✓ Als gemacht eintragen</button></div>
-    ${e.length ? `<ul>${e.map((x, i) => `<li><span>✓ ${esc(dfull(x.d))}${x.n ? ' – ' + esc(x.n) : ''}</span><button class="x" type="button" data-logdel="${t.id}" data-i="${i}" aria-label="Eintrag vom ${esc(dfull(x.d))} löschen" title="Löschen">✕</button></li>`).join('')}</ul>` : ''}
+    ${e.length ? `<ul>${e.map((x, i) => `<li><span>✓ ${esc(dfull(x.d))}${x.n ? ' – ' + esc(x.n) : ''}</span><button class="x" type="button" data-logdel="${t.id}" data-i="${i}" aria-label="Eintrag vom ${esc(dfull(x.d))} löschen" title="Löschen">✕</button>${phRowHTML(t, x, i)}</li>`).join('')}</ul>` : ''}
     <form class="logf" data-logform="${t.id}" hidden><label>Datum<input type="date" name="d" value="${today}" max="${today}" required></label><label>Notiz<input type="text" name="n" maxlength="300" placeholder="z. B. Pulver bis 2500 m, Spur vorhanden"></label><div class="logbtns"><button class="act" type="submit">Speichern</button><button class="linkbtn" type="button" data-logcancel="${t.id}">Abbrechen</button></div></form>
-    <p class="note">Nur auf diesem Gerät gespeichert${shareBase() ? '; sichern mit „Sichern“ unter Favoriten oder Gemacht' : ''}.</p></div>`;
+    <p class="note">${PH_OK ? `Nur auf diesem Gerät gespeichert, Fotos als verkleinerte Kopie ohne Ortsangaben (die Originale bleiben in deiner Galerie). ${phDue() ? '<button class="linkbtn" type="button" data-phbk="1">Jetzt mit Fotos sichern</button>' : 'Sichern unter ✓ Gemacht.'}`
+      : `Nur auf diesem Gerät gespeichert${shareBase() ? '; sichern mit „Sichern“ unter Favoriten oder Gemacht' : ''}.`}</p></div>`;
 }
 /* Sonnenauf- und -untergang (NOAA-Näherung, mathematischer Horizont, ohne Abschattung durch Gelände) */
 function sunTimes(iso, la, lo) {
@@ -1639,7 +1672,7 @@ function toggleCard(id, force) {
   const c = document.getElementById('c_' + id); if (!c) return false;
   const open = force ?? !S.open.has(id), body = c.querySelector('.cbody');
   if (open) S.open.add(id); else S.open.delete(id);
-  if (open && !body.childElementCount) { const r = RES.find(x => x.t.id === id); if (r) body.innerHTML = bodyHTML(r); }
+  if (open && !body.childElementCount) { const r = RES.find(x => x.t.id === id); if (r) { body.innerHTML = bodyHTML(r); phHydrate(body); } }
   if (open) body.querySelectorAll('[data-ov]').forEach(ovLive);
   body.hidden = !open;
   c.classList.toggle('open', open);
@@ -1738,15 +1771,23 @@ function listHTML() {
   const shown = S.more || own ? vis : vis.slice(0, 12);
   const empty = own || vis.length ? '' : '<li class="empty">Keine Tour passt zu deinen Filtern.</li>';
   const csv = LIVE_OK && S.view === 'done' && dones.length, bk = !!shareBase() && !!own, has = S.fav.length || Object.keys(S.log).length;
-  const exp = csv || bk ? `<li class="exp">${csv ? `<button class="linkbtn" id="csvBtn" type="button">${ICONDL} Tourenbuch exportieren (CSV)</button>` : ''}`
+  const phb = PH_OK && S.view === 'done', pst = phb ? phStats() : null;
+  const exp = csv || bk || phb ? `<li class="exp">${phb && dones.length ? `<button class="linkbtn" id="zipBtn" type="button">${ICONDL} Tourenbuch sichern (Datei mit Fotos)</button>` : ''}`
+    + (phb ? `<button class="linkbtn" id="zipIn" type="button">${ICONUP} Aus Datei wiederherstellen</button>` : '')
+    + (csv ? `<button class="linkbtn" id="csvBtn" type="button">${ICONDL} Tourenbuch exportieren (CSV)</button>` : '')
     + (bk && has ? `<button class="linkbtn" id="bkBtn" type="button">${ICONSH} Sichern (Link für Notizen)</button>` : '')
-    + (bk ? `<button class="linkbtn" id="rsBtn" type="button">${ICONDL} Wiederherstellen</button>` : '') + '</li>' : '';
-  $('#list').innerHTML = (S.view === 'fav' && !favs.length ? '<li class="empty">Noch keine Favoriten: tippe bei einer Tour auf den Stern ☆.</li>' : '')
+    + (bk ? `<button class="linkbtn" id="rsBtn" type="button">${ICONDL} Wiederherstellen</button>` : '')
+    + (pst && pst.n ? `<span class="note">Fotos: ${pst.n} · ${fmtMB(pst.sz)} · ${S.phBk ? 'zuletzt gesichert am ' + dfull(zd(new Date(S.phBk))) : 'noch nie als Datei gesichert'}</span>` : '') + '</li>' : '';
+  const remind = own && PH_OK && phDue() ? (st => `<li class="ph-remind"><div class="hint"><span><b>Fotos sichern:</b> ${st.n} Foto${st.n > 1 ? 's' : ''} (${fmtMB(st.sz)}) liegen nur auf diesem Gerät. ${S.phBk ? `Letzte Sicherung am ${dfull(zd(new Date(S.phBk)))}.` : 'Noch nie gesichert.'} Die Datei z. B. in iCloud Drive oder Google Drive ablegen.</span><button class="act" type="button" data-phbk="1">${ICONDL}Jetzt sichern</button></div></li>`)(phStats()) : '';
+  $('#list').innerHTML = remind + (S.view === 'fav' && !favs.length ? '<li class="empty">Noch keine Favoriten: tippe bei einer Tour auf den Stern ☆.</li>' : '')
     + (S.view === 'done' && !dones.length ? '<li class="empty">Noch nichts eingetragen: Tour aufklappen und „Als gemacht eintragen“ antippen.</li>' : '')
     + shown.map(cardHTML).join('') + exp + empty + (vis.length > shown.length ? `<li><button class="linkbtn" id="moreBtn" type="button">Weitere ${vis.length - shown.length} Touren anzeigen</button></li>` : '');
   const mb = $('#moreBtn'); if (mb) mb.onclick = () => { S.more = true; update(); };
   const cb = $('#csvBtn'); if (cb) cb.onclick = () => saveFile('tourenbuch.csv', 'text/csv', logCsv());
   const bb = $('#bkBtn'); if (bb) bb.onclick = shareBackup;
+  const zb = $('#zipBtn'); if (zb) zb.onclick = () => phBackup().catch(() => toast('Sicherung konnte nicht erstellt werden.'));
+  const zi = $('#zipIn'); if (zi) zi.onclick = () => pickFiles('.zip,application/zip', false, f => phRestore(f[0]));
+  phHydrate($('#list'));
   const rb = $('#rsBtn'); if (rb) rb.onclick = () => { const s = prompt('Sicherungs-Link einfügen (aus Notizen, Mail oder Chat):'); if (s && s.trim()) applyBackup(s); };
   const tooHard = RES.filter(r => r.tooHard).length, gl = RES.filter(r => r.glacier && !r.tooHard).length, far = RES.filter(r => r.far && !r.tooHard && !r.glacier).length,
     short = RES.filter(r => (r.short || r.long) && !r.far && !r.tooHard && !r.glacier).length;
@@ -1823,18 +1864,32 @@ async function saveGpx(t) {
   try { await loadLines(); } catch (e) { /* ohne Linie: nur Start und Gipfel */ }
   await saveFile(slug(t) + '.gpx', 'application/gpx+xml', gpxOf(t), t.name);
 }
-/* Datei teilen (Android-App, Handy) oder herunterladen */
+/* Binärdatei an die Android-App geben: in Teilen (Base64, je 384 KB), damit grosse Sicherungen die Brücke nicht sprengen */
+const b64s = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+async function nativeShareBytes(N, name, mime, u8) {
+  await N.fileBegin({name});
+  for (let i = 0; i < u8.length; i += 393216) await N.fileAppend({b64:b64s(u8.subarray(i, i + 393216))});   // durch 3 teilbar: Teile lückenlos
+  await N.fileShare({name, mime});
+}
+/* Datei teilen (Android-App, Handy) oder herunterladen; true = geteilt bzw. gespeichert */
 async function saveFile(name, mime, data, title) {
   const N = NSHARE();
-  if (N) { try { await N.shareFile({name, mime, data}); } catch (e) { toast('Datei konnte nicht geteilt werden.'); } return; }
+  if (N) {
+    try {
+      if (typeof data === 'string') await N.shareFile({name, mime, data});
+      else await nativeShareBytes(N, name, mime, data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data);
+      return true;
+    } catch (e) { toast('Datei konnte nicht geteilt werden.'); return false; }
+  }
   const file = typeof File === 'function' ? new File([data], name, {type:mime}) : null;
   if (file && matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files:[file]})) {
-    try { await navigator.share({files:[file], title:title || name}); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({files:[file], title:title || name}); return true; } catch (e) { if (e && e.name === 'AbortError') return false; }
   }
   const url = URL.createObjectURL(new Blob([data], {type:mime}));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   toast(`Gespeichert: ${name}`);
+  return true;
 }
 /* Tourenbuch als CSV (Semikolon, mit BOM für Excel) */
 function logCsv() {
@@ -1929,6 +1984,268 @@ function openFromHash() {
 }
 addEventListener('hashchange', openFromHash);
 
+/* ---------- Tourenfotos: nur auf diesem Gerät (IndexedDB, Speicher m = Angaben, b = Bilddaten), verkleinert auf 1600 px,
+   als JPEG neu gespeichert (damit ohne EXIF und GPS-Ort). Sicherung als ZIP-Datei mit tourenbuch.json und fotos/*.jpg ---------- */
+const PH_OK = LIVE_OK && typeof indexedDB !== 'undefined';
+const PH_DB = 'skitourenplaner.photos', PH_MAX = 30, PH_SIDE = 1600, PH_TH = 320, PH_DUE = 30 * 864e5;
+const PH = {meta:new Map(), url:new Map(), ready:false};   // meta: id → {id, tour, d, sz, w, h, at}; url: id → Objekt-URL des Vorschaubilds
+const ICONCAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const ICONDEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+const ICONUP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>';
+let phDbP = null;
+const phDb = () => phDbP ||= new Promise((res, rej) => {
+  const r = indexedDB.open(PH_DB, 1);
+  r.onupgradeneeded = () => { const db = r.result; db.createObjectStore('m', {keyPath:'id'}); db.createObjectStore('b', {keyPath:'id'}); };
+  r.onsuccess = () => res(r.result); r.onerror = () => { phDbP = null; rej(r.error || new Error('Fotospeicher')); };
+});
+const idbReq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const idbDone = tx => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error || new Error('Speichern fehlgeschlagen')); });
+async function phLoadMeta() {
+  try { const db = await phDb(); PH.meta = new Map((await idbReq(db.transaction('m').objectStore('m').getAll())).map(m => [m.id, m])); } catch(e) {}
+  PH.ready = true;
+}
+const phGet = async id => idbReq((await phDb()).transaction('b').objectStore('b').get(id));
+async function phPut(m, b) {
+  const tx = (await phDb()).transaction(['m', 'b'], 'readwrite');
+  tx.objectStore('m').put(m); tx.objectStore('b').put(b);
+  await idbDone(tx); PH.meta.set(m.id, m);
+}
+async function phDel(ids) {
+  if (!ids.length) return;
+  const tx = (await phDb()).transaction(['m', 'b'], 'readwrite');
+  for (const id of ids) { tx.objectStore('m').delete(id); tx.objectStore('b').delete(id); }
+  await idbDone(tx);
+  for (const id of ids) { PH.meta.delete(id); const u = PH.url.get(id); if (u) { URL.revokeObjectURL(u); PH.url.delete(id); } }
+}
+const phIds = e => (e && e.p || []).filter(id => !PH.ready || PH.meta.has(id));
+const phStats = () => { let n = 0, sz = 0, last = ''; for (const m of PH.meta.values()) { n++; sz += m.sz || 0; if (m.at > last) last = m.at; } return {n, sz, last}; };
+const fmtMB = b => (b / 1048576).toLocaleString('de-CH', {maximumFractionDigits:b < 10 * 1048576 ? 1 : 0}) + ' MB';
+/* Sicherung fällig: Fotos vorhanden, die neuer sind als die letzte Sicherungsdatei, und diese ist älter als 30 Tage (oder fehlt) */
+function phDue() {
+  if (!PH_OK || !PH.ready) return false;
+  const st = phStats(); if (!st.n || (S.phBk && st.last <= S.phBk)) return false;
+  return !S.phBk || Date.now() - Date.parse(S.phBk) > PH_DUE;
+}
+function phRowHTML(t, x, i) {
+  if (!PH_OK) return '';
+  const ids = phIds(x), n = ids.length, when = esc(dfull(x.d));
+  return `<div class="ph-row">${ids.map((id, k) => `<button class="ph-th" type="button" data-phopen="${t.id}" data-i="${i}" data-k="${k}" aria-label="Foto ${k + 1} von ${n} vom ${when} ansehen"><img data-ph="${id}" alt=""${PH.url.has(id) ? ` src="${PH.url.get(id)}"` : ''}></button>`).join('')}`
+    + (n < PH_MAX ? `<button class="ph-add" type="button" data-phadd="${t.id}" data-i="${i}" aria-label="Fotos zum Eintrag vom ${when} hinzufügen">${ICONCAM}<span aria-hidden="true">Fotos</span></button>` : '') + '</div>';
+}
+/* Vorschaubilder nachladen (die Liste wird als HTML gebaut; die Bilder kommen danach aus dem Speicher) */
+async function phHydrate(root) {
+  if (!PH_OK || !root) return;
+  for (const im of root.querySelectorAll('img[data-ph]:not([src])')) {
+    const id = im.dataset.ph; let u = PH.url.get(id);
+    if (!u) { try { const b = await phGet(id); if (!b) continue; u = URL.createObjectURL(new Blob([b.th], {type:'image/jpeg'})); PH.url.set(id, u); } catch(e) { continue; } }
+    im.src = u;
+  }
+}
+async function phDecode(blob) {
+  try { return await createImageBitmap(blob, {imageOrientation:'from-image'}); } catch(e) {}
+  try { return await createImageBitmap(blob); } catch(e) {}
+  return new Promise((res, rej) => { const u = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Bildformat')); }; im.src = u; });
+}
+async function phJpeg(src, side, q) {
+  const W = src.naturalWidth || src.width, H = src.naturalHeight || src.height, k = Math.min(1, side / Math.max(W, H));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0, c.width, c.height);
+  const b = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); if (!b) throw new Error('Bild');
+  return {buf:await b.arrayBuffer(), w:c.width, h:c.height};
+}
+const phId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+/* Datei-Auswahl (Handy: Kamera oder Galerie). Das Eingabefeld hängt kurz im Dokument, sonst feuert iOS kein change. */
+function pickFiles(accept, multiple, cb) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.multiple = multiple; inp.hidden = true;
+  inp.onchange = () => { const f = [...(inp.files || [])]; inp.remove(); if (f.length) cb(f); };
+  document.body.appendChild(inp); inp.click();
+}
+async function phAdd(tour, i, files) {
+  const e = (S.log[tour] || [])[i]; if (!e) return;
+  const room = PH_MAX - phIds(e).length, list = files.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name));
+  if (!list.length) { toast('Keine Bilder ausgewählt.'); return; }
+  if (room <= 0) { toast(`Höchstens ${PH_MAX} Fotos pro Eintrag.`); return; }
+  keepStore(); toast(`${Math.min(room, list.length)} Foto${list.length > 1 ? 's' : ''} werden gespeichert …`);
+  let ok = 0, bad = 0;
+  for (const f of list.slice(0, room)) {
+    try {
+      const src = await phDecode(f), big = await phJpeg(src, PH_SIDE, 0.82), th = await phJpeg(src, PH_TH, 0.75);
+      if (src.close) src.close();
+      const id = phId();
+      await phPut({id, tour, d:e.d, sz:big.buf.byteLength, w:big.w, h:big.h, at:new Date().toISOString()}, {id, img:big.buf, th:th.buf});
+      (e.p ||= []).push(id); ok++; save();   // nach jedem Foto speichern: der Eintrag kennt das Foto sofort
+    } catch(err) { bad++; }
+  }
+  update();
+  const more = list.length > room ? ` Höchstens ${PH_MAX} pro Eintrag.` : '';
+  toast(ok ? `${ok} Foto${ok > 1 ? 's' : ''} gespeichert${bad ? `, ${bad} nicht lesbar` : ''}.${more} Nur auf diesem Gerät: sichern unter ✓ Gemacht.`
+    : 'Die Fotos konnten nicht gelesen werden (Format nicht unterstützt?).');
+}
+/* Grossansicht: wischen oder Pfeile, teilen, löschen; Zurück-Taste und Escape schliessen */
+const PV = {tour:null, i:0, ids:[], k:0, url:null, ret:null};
+const phvEntry = () => (S.log[PV.tour] || [])[PV.i];
+async function phOpen(tour, i, k) {
+  const e = (S.log[tour] || [])[i], ids = phIds(e); if (!ids.length) return;
+  Object.assign(PV, {tour, i, ids, k, ret:document.activeElement});
+  $('#phv').hidden = false; document.body.classList.add('noscroll');
+  if (!history.state || !history.state.phv) history.pushState({phv:1}, '');
+  $('#phvX').focus(); await phShow();
+}
+async function phShow() {
+  const n = PV.ids.length; if (!n) { phClose(false); return; }
+  PV.k = (PV.k % n + n) % n;
+  const id = PV.ids[PV.k], t = T.find(x => x.id === PV.tour), e = phvEntry(), img = $('#phvI');
+  $('#phvT').innerHTML = `${esc(t ? t.name : (e && e.k) || 'Tour')}<small>${e ? esc(dfull(e.d)) + ' · ' : ''}Foto ${PV.k + 1} von ${n}</small>`;
+  $('#phvP').hidden = $('#phvN').hidden = n < 2;
+  img.alt = `Foto ${PV.k + 1} von ${n}${t ? ' – ' + t.name : ''}`;
+  try {
+    const b = await phGet(id); if (PV.ids[PV.k] !== id || $('#phv').hidden) return;
+    if (!b) throw new Error('fehlt');
+    if (PV.url) URL.revokeObjectURL(PV.url);
+    PV.url = URL.createObjectURL(new Blob([b.img], {type:'image/jpeg'})); img.src = PV.url;
+  } catch(err) { img.removeAttribute('src'); toast('Foto konnte nicht geladen werden.'); }
+}
+function phClose(fromPop) {
+  const ov = $('#phv'); if (ov.hidden) return;
+  ov.hidden = true; document.body.classList.remove('noscroll'); $('#phvI').removeAttribute('src');
+  if (PV.url) { URL.revokeObjectURL(PV.url); PV.url = null; }
+  if (!fromPop && history.state && history.state.phv) history.back();
+  if (PV.ret && PV.ret.isConnected && PV.ret.focus) PV.ret.focus();
+}
+const phName = (tour, e, k) => { const t = T.find(x => x.id === tour); return `${e ? e.d : 'foto'}_${t ? slug(t) : tour}_${k + 1}.jpg`; };
+$('#phvS').innerHTML = `${ICONSH}Teilen`;
+$('#phvD').innerHTML = `${ICONDEL}Löschen`;
+$('#phvX').onclick = () => phClose(false);
+$('#phvP').onclick = () => { PV.k--; phShow(); };
+$('#phvN').onclick = () => { PV.k++; phShow(); };
+$('#phvS').onclick = async () => {
+  const id = PV.ids[PV.k], e = phvEntry(), t = T.find(x => x.id === PV.tour); if (!id) return;
+  try { const b = await phGet(id); await saveFile(phName(PV.tour, e, PV.k), 'image/jpeg', new Uint8Array(b.img), t ? t.name : 'Tourenfoto'); }
+  catch(err) { toast('Foto konnte nicht geteilt werden.'); }
+};
+$('#phvD').onclick = async () => {
+  const id = PV.ids[PV.k], e = phvEntry(); if (!id || !e) return;
+  if (!confirm('Dieses Foto aus dem Tourenbuch löschen? Das Original in deiner Fotogalerie bleibt.')) return;
+  try { await phDel([id]); } catch(err) { toast('Foto konnte nicht gelöscht werden.'); return; }
+  e.p = (e.p || []).filter(x => x !== id); if (!e.p.length) delete e.p;
+  PV.ids.splice(PV.k, 1); save(); update();
+  if (PV.ids.length) phShow(); else phClose(false);
+};
+{ let x0 = null;   // wischen
+  const st = $('#phvSt');
+  st.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; x0 = e.clientX; });
+  st.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50 && PV.ids.length > 1) { PV.k += dx < 0 ? 1 : -1; phShow(); } });
+  st.addEventListener('pointercancel', () => { x0 = null; });
+}
+addEventListener('keydown', e => {
+  if ($('#phv').hidden) return;
+  if (e.key === 'Escape') { phClose(false); e.stopImmediatePropagation(); }
+  else if (e.key === 'ArrowLeft' && PV.ids.length > 1) { PV.k--; phShow(); }
+  else if (e.key === 'ArrowRight' && PV.ids.length > 1) { PV.k++; phShow(); }
+});
+addEventListener('popstate', () => phClose(true));
+/* ZIP ohne Kompression (JPEG ist schon komprimiert), Namen in UTF-8. Lesen kann auch „deflate“ (am Computer neu gepackt). */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files) {
+  const enc = new TextEncoder(), loc = [], cen = [], now = new Date();
+  const tm = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), dm = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), n = f.data.length, crc = crc32(f.data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(10, tm, true); h.setUint16(12, dm, true);
+    h.setUint32(14, crc, true); h.setUint32(18, n, true); h.setUint32(22, n, true); h.setUint16(26, nm.length, true);
+    loc.push(h, nm, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(12, tm, true); c.setUint16(14, dm, true);
+    c.setUint32(16, crc, true); c.setUint32(20, n, true); c.setUint32(24, n, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cen.push(c, nm);
+    off += 30 + nm.length + n;
+  }
+  const size = cen.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...loc, ...cen, e], {type:'application/zip'});
+}
+async function zipRead(buf) {
+  const u8 = new Uint8Array(buf), v = new DataView(buf), dec = new TextDecoder(), out = new Map();
+  let e = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('keine ZIP-Datei');
+  let p = v.getUint32(e + 16, true);
+  for (let k = v.getUint16(e + 10, true); k > 0; k--) {
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP beschädigt');
+    const meth = v.getUint16(p + 10, true), csz = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), lo = v.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    const ds = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), raw = u8.subarray(ds, ds + csz);
+    if (meth === 0) out.set(name, raw);
+    else if (meth === 8 && typeof DecompressionStream === 'function') out.set(name, await pipeBytes(raw, new DecompressionStream('deflate-raw')));
+  }
+  return out;
+}
+/* Sicherungsdatei: Favoriten, Tourenbuch und alle Fotos */
+async function phBackup() {
+  const enc = new TextEncoder(), files = [], photos = [], used = new Set(), l = {};
+  toast('Sicherung wird erstellt …');
+  for (const [tid, es] of Object.entries(S.log)) {
+    l[tid] = es.map(e => ({d:e.d, ...(e.n ? {n:e.n} : {}), ...(e.k ? {k:e.k} : {}), ...(e.p && e.p.length ? {p:e.p} : {})}));
+    for (const e of es) for (const [k, id] of phIds(e).entries()) {
+      const m = PH.meta.get(id); let b = null;
+      try { b = await phGet(id); } catch(err) {}
+      if (!m || !b) continue;
+      let nm = 'fotos/' + phName(tid, e, k), j = 2; while (used.has(nm)) nm = 'fotos/' + phName(tid, e, k).replace(/\.jpg$/, `-${j++}.jpg`);
+      used.add(nm); files.push({name:nm, data:new Uint8Array(b.img)}); photos.push({id, tour:tid, d:e.d, file:nm, w:m.w, h:m.h, at:m.at});
+    }
+  }
+  const json = {v:2, app:'Skitouren-Planer', at:new Date().toISOString(), f:S.fav, l, photos};
+  files.unshift({name:'tourenbuch.json', data:enc.encode(JSON.stringify(json, null, 1))},
+    {name:'LIESMICH.txt', data:enc.encode(`Sicherung des Skitouren-Planers vom ${dfull(zd(new Date()))}: ${S.fav.length} Favoriten, ${logN(S.log)} Tourenbuch-Einträge, ${photos.length} Fotos.\r\n`
+      + 'Zurückholen: in der App unter ✓ Gemacht › „Aus Datei wiederherstellen“ diese Datei wählen. Die Fotos liegen im Ordner fotos.\r\n')});
+  const ok = await saveFile(`skitouren-tourenbuch-${zd(new Date())}.zip`, 'application/zip', zipStore(files), 'Skitouren-Planer: Sicherung');
+  if (ok) { S.phBk = new Date().toISOString(); save(); update(); }
+}
+/* Sicherungsdatei übernehmen: Vorhandenes bleibt, Neues kommt dazu (gleicher Eintrag = gleiches Datum und gleiche Notiz) */
+async function phRestore(file) {
+  let z = null, j = null;
+  try { z = await zipRead(await file.arrayBuffer()); j = JSON.parse(new TextDecoder().decode(z.get('tourenbuch.json'))); } catch(err) {}
+  if (!j || j.v !== 2 || !j.l || typeof j.l !== 'object' || Array.isArray(j.l)) { toast('Das ist keine Sicherungsdatei des Skitouren-Planers.'); return; }
+  const fav = Array.isArray(j.f) ? [...new Set(j.f.filter(okId))] : [], log = normLog(j.l);
+  const pics = (Array.isArray(j.photos) ? j.photos : []).filter(p => p && okId(p.id) && okId(p.tour) && typeof p.file === 'string' && z.has(p.file));
+  const key = e => e.d + '\u0001' + (e.n || ''), fresh = pics.filter(p => !PH.meta.has(p.id));
+  const nf = fav.filter(id => !S.fav.includes(id)).length;
+  const ne = Object.entries(log).reduce((s, [id, es]) => { const h = new Set((S.log[id] || []).map(key)); return s + es.filter(e => !h.has(key(e))).length; }, 0);
+  if (!nf && !ne && !fresh.length) { toast('Diese Sicherung ist schon übernommen.'); return; }
+  if (!confirm(`Sicherung übernehmen: ${fav.length} Favoriten, ${logN(log)} Tourenbuch-Einträge und ${pics.length} Fotos? Was schon gespeichert ist, bleibt erhalten.`)) return;
+  keepStore(); toast('Sicherung wird übernommen …');
+  let np = 0;
+  for (const p of fresh) {
+    try {
+      const data = z.get(p.file), src = await phDecode(new Blob([data], {type:'image/jpeg'})), th = await phJpeg(src, PH_TH, 0.75);
+      if (src.close) src.close();
+      await phPut({id:p.id, tour:p.tour, d:/^\d{4}-\d{2}-\d{2}$/.test(p.d) ? p.d : '', sz:data.byteLength, w:+p.w || 0, h:+p.h || 0, at:String(p.at || new Date().toISOString())},
+        {id:p.id, img:data.slice().buffer, th:th.buf});
+      np++;
+    } catch(err) {}
+  }
+  for (const id of fav) if (!S.fav.includes(id)) S.fav.push(id);
+  for (const [id, es] of Object.entries(log)) {
+    const cur = S.log[id] || [];
+    for (const e of es) {
+      const ps = (e.p || []).filter(pid => PH.meta.has(pid)), hit = cur.find(x => key(x) === key(e));
+      if (hit) { if (ps.length) hit.p = [...new Set([...(hit.p || []), ...ps])].slice(0, PH_MAX); }
+      else { const {p, ...rest} = e; cur.push(ps.length ? {...rest, p:ps} : rest); }
+    }
+    cur.sort((x, y) => y.d.localeCompare(x.d)); S.log[id] = cur;
+  }
+  if (S.q) { S.q = ''; $('#q').value = ''; }
+  S.pick = true; S.view = 'done'; save(); update();
+  toast(`Übernommen: ${nf} Favoriten, ${ne} Tourenbuch-Einträge und ${np} Fotos dazu.`);
+}
+/* „gerade eben“, „vor 12 min“, sonst Uhrzeit (bzw. Tag und Uhrzeit) */
+const ago = d => { const m = Math.floor((Date.now() - d) / 60e3);
+  return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} min` : zd(d) === zd(new Date()) ? `um ${zt(d)}` : `${dlab(zd(d))} ${zt(d)}`; };
 function status() {
   const s = C.slf, bEnd = new Date(s.valid.endTime), now = new Date();
   const run = C.wx.run; const rd = run ? new Date(Date.UTC(+run.slice(0,4), +run.slice(4,6) - 1, +run.slice(6,8), +run.slice(8,10))) : null;
@@ -1936,7 +2253,7 @@ function status() {
   const wxLine = C.wx.live ? `<span>Wetter ${esc(C.wx.src || 'Open-Meteo')}, geladen <b>${dlab(zd(new Date(C.wx.run)))} ${zt(new Date(C.wx.run))}</b></span>`
     : `<span>Wetter MeteoSchweiz, Lauf <b>${rd ? dlab(zd(rd)) + ' ' + zt(rd) : '–'}</b></span>`;
   const liveLine = !LIVE_OK ? '' : LIVE.state === 'loading' ? '<span class="live">Live-Daten werden geladen …</span>'
-    : LIVE.state === 'ok' ? `<span class="live">Live aktualisiert ${zt(LIVE.at)}</span>`
+    : LIVE.state === 'ok' ? `<span class="live">Live aktualisiert ${ago(LIVE.at)}</span>`
     : LIVE.state === 'err' ? `<span class="warn">Keine Verbindung: ${esc(LIVE.msg || '')} – gespeicherte Daten</span>`
     : LIVE.state === 'cache' ? `<span>Gespeicherte Daten von ${zt(LIVE.at)}</span>` : '';
   $('#status').innerHTML = `<span>Lawinenbulletin SLF gültig bis <b>${dlab(zd(bEnd))} ${zt(bEnd)}</b></span>` + wxLine + liveLine
@@ -2160,6 +2477,11 @@ $('#list').addEventListener('click', e => {
   if (gx) { saveGpx(T.find(x => x.id === gx.dataset.gpx)); return; }
   const sh = e.target.closest('[data-share]');
   if (sh) { shareTour(T.find(x => x.id === sh.dataset.share)); return; }
+  const pa = e.target.closest('[data-phadd]');
+  if (pa) { const id = pa.dataset.phadd, i = +pa.dataset.i; pickFiles('image/*', true, f => phAdd(id, i, f)); return; }
+  const po = e.target.closest('[data-phopen]');
+  if (po) { phOpen(po.dataset.phopen, +po.dataset.i, +po.dataset.k); return; }
+  if (e.target.closest('[data-phbk]')) { phBackup().catch(() => toast('Sicherung konnte nicht erstellt werden.')); return; }
   const la = e.target.closest('[data-logadd]');
   if (la) { const f = document.querySelector(`[data-logform="${CSS.escape(la.dataset.logadd)}"]`); if (f) { f.hidden = false; la.hidden = true; f.querySelector('[name=n]').focus(); } return; }
   const lc = e.target.closest('[data-logcancel]');
@@ -2167,8 +2489,10 @@ $('#list').addEventListener('click', e => {
   const ld = e.target.closest('[data-logdel]');
   if (ld) {
     const id = ld.dataset.logdel, e2 = S.log[id] || [], x = e2[+ld.dataset.i]; if (!x) return;
-    if (!confirm(`Eintrag vom ${dfull(x.d)} löschen?`)) return;
+    const np = PH_OK ? phIds(x).length : 0;
+    if (!confirm(np ? `Eintrag vom ${dfull(x.d)} mit ${np} Foto${np > 1 ? 's' : ''} löschen? Die Originale in deiner Fotogalerie bleiben.` : `Eintrag vom ${dfull(x.d)} löschen?`)) return;
     e2.splice(+ld.dataset.i, 1); if (!e2.length) delete S.log[id];
+    if (np) phDel(x.p).catch(() => {});
     save(); update(); return;
   }
   const dy = e.target.closest('[data-day]');
@@ -2445,10 +2769,35 @@ async function liveSnowmap() {
   if (Object.keys(tours).length < T.length * 0.8) throw new Error('Schneekarte unvollständig');
   return {cols:['start', 'top', 'min', 'mean', 'max', 'covPct', 'hn1', 'hn2', 'hn3'], hsValid:(C.snowmap && C.snowmap.hsValid) || null, hnValid:new Date().toISOString(), tours, live:true, v:2};
 }
+/* Server-Daten (conditions.json, 6× täglich) neu holen, wenn es einen neueren Stand gibt. Die App holt sie von der Web-App,
+   weil ihre mitgelieferte Datei erst mit dem nächsten App-Update wechselt. */
+let BASE_GEN = '';
+async function freshBase() {
+  try {
+    const r = await fetch((NATIVE && window.__SKI_PUB__ ? window.__SKI_PUB__ : '') + 'conditions.json', {cache:'no-cache'});
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j || !j.generated || !(j.generated > BASE_GEN) || !j.slf || !j.wx) return null;
+    BASE_GEN = j.generated; return unpackCond(j);
+  } catch(e) { return null; }
+}
+/* Neuere Server-Daten übernehmen; was die Seite live geladen hat (Wetterpunkte, Bulletin, Schneekarte), bleibt vorne */
+function applyBase(nb) {
+  const pub = x => x && x.pub ? Date.parse(x.pub) || 0 : 0;
+  C = {...C,
+    slf:pub(nb.slf) > pub(C.slf) ? nb.slf : C.slf,
+    wx:{...nb.wx, ...(C.wx && C.wx.live ? {run:C.wx.run, src:C.wx.src, live:true} : {}), points:mergePts(nb.wx.points, LIVE_PTS)},
+    dav:nb.dav && nb.dav.regions && Object.keys(nb.dav.regions).length ? nb.dav : C.dav,
+    snow:nb.snow && nb.snow.st && nb.snow.st.length ? nb.snow : C.snow,
+    snowmap:C.snowmap && C.snowmap.live ? C.snowmap : (nb.snowmap || C.snowmap),
+    generated:nb.generated > C.generated ? nb.generated : C.generated};
+}
+let LIVE_TRY = 0;
 async function refreshLive() {
   if (LIVE.state === 'loading') return;
-  LIVE.state = 'loading'; status();
-  const skip = Promise.resolve(null);   // im Browser (PWA) blockiert CORS diese Quellen; sie kommen aus dem Datenupdate (2× täglich)
+  LIVE.state = 'loading'; LIVE_TRY = Date.now(); status();
+  const nb = await freshBase(); if (nb) applyBase(nb);
+  const skip = Promise.resolve(null);   // im Browser (PWA) blockiert CORS diese Quellen; sie kommen aus dem Datenupdate (6× täglich)
   const [a, b, c, d, e] = await Promise.allSettled([liveSLF(), liveWx(), NATIVE ? liveDAV() : skip, NATIVE ? liveSnow() : skip, liveSnowmap()]);
   const errs = [];
   const next = {...C};
@@ -2464,6 +2813,22 @@ async function refreshLive() {
   } else LIVE = {state:'err', at:LIVE.at, msg:errs.join(', ')};
   const keep = DAYS[S.day]; setupDays(); const k = DAYS.indexOf(keep); if (k >= 0) S.day = k;
   drawSegs(); update();
+}
+/* Aktuell halten: beim Zurückkehren in die App (Daten älter als 15 min), solange sie offen ist alle 30 min und
+   kurz nach dem nächsten SLF-Bulletin (17:00, Morgenupdate 08:00). Nach einem Fehlschlag (z. B. offline) frühestens nach 5 min wieder. */
+const RESUME_MS = 15 * 60e3, EVERY_MS = 30 * 60e3, RETRY_MS = 5 * 60e3;
+function autoRefresh(maxAge) {
+  if (!LIVE_OK || !C || LIVE.state === 'loading' || document.visibilityState !== 'visible' || navigator.onLine === false) return;
+  if (Date.now() - LIVE_TRY < RETRY_MS) return;
+  const at = LIVE.at ? +LIVE.at : 0, nx = C.slf && C.slf.next ? Date.parse(C.slf.next) + 5 * 60e3 : 0;
+  const slfDue = nx && Date.now() > nx && at < nx;   // neues Bulletin fällig, seither nicht geladen
+  if (slfDue || Date.now() - at > maxAge) refreshLive();
+}
+function setupAutoRefresh() {
+  document.addEventListener('visibilitychange', () => autoRefresh(RESUME_MS));
+  addEventListener('pageshow', e => { if (e.persisted) autoRefresh(RESUME_MS); });
+  addEventListener('online', () => autoRefresh(RESUME_MS));
+  setInterval(() => { if (document.visibilityState === 'visible') { autoRefresh(EVERY_MS); if (LIVE.state !== 'loading') status(); } }, 60e3);
 }
 const corrMin = (sec, m) => { if (sec == null) return null; const v = sec ? (m / 1000) / (sec / 3600) : 0; const f = v <= 60 ? 1 : Math.max(0.82, 1 - 0.18 * (v - 60) / 25); return sec * f / 60; };
 /* Live-Fahrzeiten ab einem Punkt (OSRM) mit Umfahrung wintergesperrter Pässe und Autoverlad (Netz aus places.json) */

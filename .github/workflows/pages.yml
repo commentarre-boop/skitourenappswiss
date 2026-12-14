@@ -1,15 +1,24 @@
 name: Daten aktualisieren und veröffentlichen
 
+# Hauptweg: ein externer Taktgeber (Google Apps Script, ops/apps-script im Quell-Repo) startet diesen Workflow
+# sechsmal täglich über workflow_dispatch, passend zu den Quellen (SLF-Bulletin 08:00/17:00, MeteoSchweiz, Schneekarte).
+# Die GitHub-Zeitpläne sind nur Reserve: GitHub startet sie oft Stunden zu spät. Sind die Daten jünger als 90 min,
+# tut ein Reserve-Lauf nichts. Die Daten werden nicht mehr committet (das Repo würde pro Saison um ~1 GB wachsen),
+# sondern direkt mit der Seite veröffentlicht; Vorstand ist jeweils die veröffentlichte conditions.json.
 on:
   push:
     branches: [main]
   schedule:
-    - cron: '20 7 * * *'    # nach dem SLF-Morgenbulletin (08:00 MEZ)
-    - cron: '40 16 * * *'   # nach dem SLF-Abendbulletin (17:00 MEZ)
+    - cron: '23 5 * * *'    # Reserve 06:23 MEZ
+    - cron: '53 7 * * *'    # Reserve 08:53 MEZ (nach dem SLF-Morgenupdate)
+    - cron: '53 10 * * *'   # Reserve 11:53 MEZ
+    - cron: '53 13 * * *'   # Reserve 14:53 MEZ
+    - cron: '53 16 * * *'   # Reserve 17:53 MEZ (nach dem SLF-Abendbulletin)
+    - cron: '53 19 * * *'   # Reserve 20:53 MEZ
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -18,44 +27,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
-    if: github.event_name != 'push'
+  # Daten holen und Paket bauen in einem Job, veröffentlichen in einem eigenen: GitHub braucht nach dem Hochladen
+  # einen Moment, bis das Paket für den Veröffentlichungsschritt sichtbar ist („No artifacts named github-pages“).
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    outputs:
+      skip: ${{ steps.age.outputs.skip }}
+      update: ${{ steps.upd.outcome }}
     steps:
       - uses: actions/checkout@v4
+      - name: Vorstand holen und Datenalter prüfen
+        id: age
+        run: |
+          if curl -sfL --max-time 60 -o live.json https://skitour.joat.ch/conditions.json && python3 -c "import json; json.load(open('live.json'))"; then
+            mv live.json conditions.json
+          else
+            rm -f live.json; echo "::warning::Veröffentlichte Daten nicht lesbar, Vorstand ist die Datei im Repo"
+          fi
+          age=$(python3 -c "import json, datetime as d; g = json.load(open('conditions.json'))['generated']; print(int((d.datetime.now(d.timezone.utc) - d.datetime.fromisoformat(g.replace('Z', '+00:00'))).total_seconds()))")
+          echo "Datenstand vor $((age / 60)) min"
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$age" -lt 5400 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Daten frisch, Reserve-Lauf nicht nötig"; fi
       - uses: actions/setup-python@v5
+        if: steps.age.outputs.skip != '1'
         with:
           python-version: '3.12'
-      - run: pip install pillow
+      - if: steps.age.outputs.skip != '1'
+        run: pip install pillow
       - name: Daten holen (SLF, MeteoSchweiz, DAV, Schneekarten)
+        id: upd
+        if: steps.age.outputs.skip != '1'
+        continue-on-error: true
         run: python3 pipeline/update_conditions.py .
-      - name: Daten speichern
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add conditions.json
-          git diff --cached --quiet || git commit -m "Daten aktualisiert $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push
-
-  # Paket bauen und veröffentlichen in getrennten Jobs: GitHub braucht nach dem Hochladen einen Moment,
-  # bis das Paket für den Veröffentlichungsschritt sichtbar ist („No artifacts named github-pages“).
-  build:
-    needs: [update]
-    if: always() && (needs.update.result == 'success' || needs.update.result == 'skipped')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
       - uses: actions/configure-pages@v5
+        if: steps.age.outputs.skip != '1'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.age.outputs.skip != '1'
         with:
           path: .
 
   deploy:
     needs: [build]
-    if: always() && needs.build.result == 'success'
+    if: needs.build.outputs.skip != '1'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -64,3 +77,14 @@ jobs:
       - run: sleep 15
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Fehlt eine Hauptquelle (Bulletin oder Wetter), ist die Seite trotzdem mit dem letzten Stand online; dieser Job
+  # lässt den Lauf aber fehlschlagen, damit GitHub eine Mail schickt.
+  alarm:
+    needs: [build]
+    if: needs.build.outputs.update == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Datenupdate unvollständig – Details im Schritt „Daten holen“. Veröffentlicht ist der letzte Stand."
+          exit 1

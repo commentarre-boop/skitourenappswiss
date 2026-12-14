@@ -29,8 +29,10 @@ CSV). Tourenbuch und letzte Eingaben (Standort, Tag, Niveau, Filter, Gewichtung)
 „Sichern“ (unter Favoriten oder Gemacht) teilt einen Link mit Favoriten und Tourenbuch, z. B. in die Notizen-App; die Daten
 stehen nur im `#`-Teil des Links und gehen an keinen Server. Link öffnen oder unter „Wiederherstellen“ einfügen holt sie zurück.
 
-Dieses Repo enthält nur die fertige Web-App und das Datenskript. Die GitHub Action aktualisiert die Daten
-zweimal täglich nach den SLF-Bulletins und veröffentlicht die Seite über GitHub Pages.
+Dieses Repo enthält nur die fertige Web-App und das Datenskript. Die GitHub Action holt die Daten sechsmal täglich
+(nach den SLF-Bulletins und den Wetter-Updates, ausgelöst von aussen; GitHub-Zeitpläne als Reserve) und veröffentlicht
+sie mit der Seite über GitHub Pages. Fällt eine Quelle aus, bleibt ihr letzter Stand erhalten. Die App selbst lädt
+Bulletin, Wetter und Schneekarte zusätzlich live und frischt sie auf, sobald man sie wieder öffnet.
 
 Quellen: SAC-Skitourenkarte (swisstopo), SAC-Tourenportal (öffentliche Gipfelseiten), SLF (Lawinenbulletin, Schneekarten, Messnetz), MeteoSchweiz (Open Data),
 Open-Meteo, DAV-Bergwetter (GeoSphere Austria), swisstopo (Landeskarte, SWISSIMAGE, Hangneigung ab 30°, Höhenprofil),

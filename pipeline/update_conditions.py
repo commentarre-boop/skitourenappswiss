@@ -12,6 +12,13 @@ import tourfmt
 
 D = sys.argv[1] if len(sys.argv) > 1 else "out"
 tours = tourfmt.load(f"{D}/tours.json")   # kompaktes Format, siehe tourfmt.py
+# Vorstand: die bisherige conditions.json. Fällt eine Quelle aus, bleibt ihr letzter Abschnitt erhalten statt leer zu werden.
+try:
+    prev = json.load(open(f"{D}/conditions.json", encoding="utf-8"))
+    print("Vorstand", prev.get("generated"))
+except Exception as e:
+    prev = {}; print("kein Vorstand", e, file=sys.stderr)
+stale = []   # Abschnitte, die aus dem Vorstand stammen
 
 def get(url, timeout=90):
     for i in range(4):
@@ -32,141 +39,154 @@ def strip(s):
 # ---------------- SLF ----------------
 LV = {"low": 1, "moderate": 2, "considerable": 3, "high": 4, "very_high": 5}
 SUB = {"minus": -1, "neutral": 0, "plus": 1}
-slf_raw = json.loads(get("https://aws.slf.ch/api/bulletin/caaml/de/json"))
-need = set(t["region"] for t in tours)
-regions, bulletins = {}, {}
-pub = valid = nxt = None
-for i, b in enumerate(slf_raw["bulletins"]):
-    ratings = []
-    for r in b.get("dangerRatings", []):
-        v = LV.get(r.get("mainValue"))
-        sub = SUB.get(((r.get("customData") or {}).get("CH") or {}).get("subdivision"), 0)
-        el = r.get("elevation") or {}
-        ratings.append(dict(v=v, s=sub, raw=r.get("mainValue"), lo=el.get("lowerBound"), hi=el.get("upperBound"), p=r.get("validTimePeriod")))
-    vmax = max([(x["v"] or 0) * 3 + x["s"] for x in ratings] or [0])
-    bid = str(i)
-    for reg in b["regions"]:
-        regions[reg["regionID"]] = [bid, vmax]
-    pub = pub or b.get("publicationTime"); valid = valid or b.get("validTime"); nxt = nxt or b.get("nextUpdate")
-    if not any(r["regionID"] in need for r in b["regions"]):
-        continue
-    probs = []
-    for p in b.get("avalancheProblems", []):
-        el = p.get("elevation") or {}
-        cd = (p.get("customData") or {}).get("CH") or {}
-        probs.append(dict(t=p.get("problemType"), lo=el.get("lowerBound"), hi=el.get("upperBound"), asp=p.get("aspects") or [],
-                          p=p.get("validTimePeriod"), v=LV.get(p.get("dangerRatingValue")), s=SUB.get(cd.get("subdivision"), 0),
-                          core=strip(cd.get("coreZoneText")), txt=strip(p.get("comment"))))
-    wx = []
-    for w in ((b.get("customData") or {}).get("CH") or {}).get("weather", []):
-        ns = {str(n["elevationM"]): n["snowCm"] for n in w.get("newSnow", []) if n.get("elevationM") is not None}
-        # ns: Neuschnee je gemeldeter Höhe (das SLF wechselt zwischen 1500/2500 und 2000/3000 m); ns1500/ns2500 für ältere Apps
-        wx.append(dict(end=w["period"]["end"], wind=(w.get("wind") or {}).get("speedKmh"), dir=(w.get("wind") or {}).get("direction"),
-                       ns1500=ns.get("1500"), ns2500=ns.get("2500"), ns=ns))
-    tend = [dict(t=x.get("tendencyType"), txt=strip(x.get("comment"))) for x in (b.get("tendency") or [])]
-    bulletins[bid] = dict(r=ratings, pr=probs, snow=strip((b.get("snowpackStructure") or {}).get("comment"))[:900],
-                          wxf=strip((b.get("weatherForecast") or {}).get("comment")), wx=wx, tend=tend,
-                          regions=[r["name"] for r in b["regions"]][:6], nregions=len(b["regions"]))
-slf = dict(pub=pub, valid=valid, next=nxt, regions=regions, bulletins=bulletins)
-print("SLF", pub, valid, "bulletins kept", len(bulletins))
-if len(regions) < 100 or not valid:
-    sys.exit("FEHLER: SLF-Bulletin unvollständig")
+def fetch_slf():
+    slf_raw = json.loads(get("https://aws.slf.ch/api/bulletin/caaml/de/json"))
+    need = set(t["region"] for t in tours)
+    regions, bulletins = {}, {}
+    pub = valid = nxt = None
+    for i, b in enumerate(slf_raw["bulletins"]):
+        ratings = []
+        for r in b.get("dangerRatings", []):
+            v = LV.get(r.get("mainValue"))
+            sub = SUB.get(((r.get("customData") or {}).get("CH") or {}).get("subdivision"), 0)
+            el = r.get("elevation") or {}
+            ratings.append(dict(v=v, s=sub, raw=r.get("mainValue"), lo=el.get("lowerBound"), hi=el.get("upperBound"), p=r.get("validTimePeriod")))
+        vmax = max([(x["v"] or 0) * 3 + x["s"] for x in ratings] or [0])
+        bid = str(i)
+        for reg in b["regions"]:
+            regions[reg["regionID"]] = [bid, vmax]
+        pub = pub or b.get("publicationTime"); valid = valid or b.get("validTime"); nxt = nxt or b.get("nextUpdate")
+        if not any(r["regionID"] in need for r in b["regions"]):
+            continue
+        probs = []
+        for p in b.get("avalancheProblems", []):
+            el = p.get("elevation") or {}
+            cd = (p.get("customData") or {}).get("CH") or {}
+            probs.append(dict(t=p.get("problemType"), lo=el.get("lowerBound"), hi=el.get("upperBound"), asp=p.get("aspects") or [],
+                              p=p.get("validTimePeriod"), v=LV.get(p.get("dangerRatingValue")), s=SUB.get(cd.get("subdivision"), 0),
+                              core=strip(cd.get("coreZoneText")), txt=strip(p.get("comment"))))
+        wx = []
+        for w in ((b.get("customData") or {}).get("CH") or {}).get("weather", []):
+            ns = {str(n["elevationM"]): n["snowCm"] for n in w.get("newSnow", []) if n.get("elevationM") is not None}
+            # ns: Neuschnee je gemeldeter Höhe (das SLF wechselt zwischen 1500/2500 und 2000/3000 m); ns1500/ns2500 für ältere Apps
+            wx.append(dict(end=w["period"]["end"], wind=(w.get("wind") or {}).get("speedKmh"), dir=(w.get("wind") or {}).get("direction"),
+                           ns1500=ns.get("1500"), ns2500=ns.get("2500"), ns=ns))
+        tend = [dict(t=x.get("tendencyType"), txt=strip(x.get("comment"))) for x in (b.get("tendency") or [])]
+        bulletins[bid] = dict(r=ratings, pr=probs, snow=strip((b.get("snowpackStructure") or {}).get("comment"))[:900],
+                              wxf=strip((b.get("weatherForecast") or {}).get("comment")), wx=wx, tend=tend,
+                              regions=[r["name"] for r in b["regions"]][:6], nregions=len(b["regions"]))
+    slf = dict(pub=pub, valid=valid, next=nxt, regions=regions, bulletins=bulletins)
+    print("SLF", pub, valid, "bulletins kept", len(bulletins))
+    if len(regions) < 100 or not valid:
+        raise RuntimeError("SLF-Bulletin unvollständig")
+    return slf
+try:
+    slf = fetch_slf()
+except Exception as e:
+    if not prev.get("slf"): sys.exit(f"FEHLER: SLF-Bulletin nicht verfügbar ({e}) und kein Vorstand")
+    print("SLF fehlgeschlagen, Vorstand bleibt:", e, file=sys.stderr); slf = prev["slf"]; stale.append("slf")
 
 # ---------------- MeteoSwiss local forecast ----------------
 PARAMS_H = ["fu3010h0", "fu3010h1", "dkl010h0", "tre200h0", "rre150h0", "sre000h0", "zprfr0hs", "nprolohs"]
 # MeteoSchweiz-Quantile (Unsicherheit der Prognose): Wind 10/90 %, Böen 90 %, Niederschlag 10/90 %
 PARAMS_Q = ["fu3q10h0", "fu3q90h0", "fu3q90h1", "rreq10h0", "rreq90h0"]
 PARAMS_3 = ["rp0003i0"]
-now = dt.datetime.now(dt.timezone.utc)
-run = None
-for back in range(0, 2):
-    day = (now - dt.timedelta(days=back)).strftime("%Y%m%d")
-    try:
-        item = json.loads(get(f"https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-local-forecasting/items/{day}-ch"))
-    except Exception:
-        continue
-    runs = defaultdict(dict)
-    for k, a in item["assets"].items():
-        m = re.match(r"vnut12\.lssw\.(\d{12})\.(\w+)\.csv", k)
-        if m: runs[m.group(1)][m.group(2)] = a["href"]
-    ok = [r for r, ps in runs.items() if all(p in ps for p in PARAMS_H + PARAMS_3)]
-    okq = [r for r in ok if all(p in runs[r] for p in PARAMS_Q)]
-    if okq: ok = okq
-    if ok:
-        run = max(ok); hrefs = runs[run]; break
-print("MeteoSwiss run", run)
-if not run:
-    sys.exit("FEHLER: kein vollständiger MeteoSchweiz-Prognoselauf gefunden")
-pids = sorted(set(t["wx"]["id"] for t in tours if t.get("wx")) | set(t["rx"]["id"] for t in tours if t.get("rx")))
-pat = "^(" + "|".join(pids) + ");"
-series = defaultdict(lambda: defaultdict(dict))  # pid -> param -> time -> value
-PQ = [p for p in PARAMS_Q if p in hrefs]
-for p in PARAMS_H + PARAMS_3 + PQ:
-    cmd = f"curl -s --max-time 300 '{hrefs[p]}' | grep -E '{pat}'"
-    out = subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout
-    for line in out.splitlines():
-        pid, _, t, v = line.split(";")[:4]
-        try: series[pid][p][t] = float(v)
-        except ValueError: pass
-    print("  ", p, len(out.splitlines()))
-
-def local(tstr):  # UTC yyyymmddHHMM -> Europe/Zurich
-    return dt.datetime.strptime(tstr, "%Y%m%d%H%M").replace(tzinfo=dt.timezone.utc).astimezone(ZH)
-
-points = {}
-for pid in pids:
-    S = series[pid]
-    byday = defaultdict(lambda: defaultdict(list))
-    hourly = defaultdict(list)
-    for p in PARAMS_H + PQ:
-        for t, v in S[p].items():
-            lt = local(t)
-            byday[lt.strftime("%Y-%m-%d")][(p, lt.hour)].append(v)
-    days = {}
-    for d, vals in sorted(byday.items()):
-        def series_h(p, h0, h1):
-            return [vals[(p, h)][0] for h in range(h0, h1) if (p, h) in vals]
-        win = lambda p: series_h(p, 8, 15)
-        if len(win("fu3010h0")) < 5:
+def fetch_wx():
+    now = dt.datetime.now(dt.timezone.utc)
+    run = None
+    for back in range(0, 2):
+        day = (now - dt.timedelta(days=back)).strftime("%Y%m%d")
+        try:
+            item = json.loads(get(f"https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-local-forecasting/items/{day}-ch"))
+        except Exception:
             continue
-        night_pr = sum(series_h("rre150h0", 0, 8))
-        fl = series_h("zprfr0hs", 0, 24)
-        hr = []
-        for h in range(6, 18):
-            hr.append([h, *(round(vals[(p, h)][0], 1) if (p, h) in vals else None for p in ("fu3010h0", "fu3010h1", "dkl010h0", "tre200h0", "rre150h0", "sre000h0"))])
-        # probability of precipitation (3h steps) in 08-15
-        pp = []
-        for t, v in S["rp0003i0"].items():
-            lt = local(t)
-            if lt.strftime("%Y-%m-%d") == d and 9 <= lt.hour <= 17: pp.append(v)
-        dirs = win("dkl010h0"); wspd = win("fu3010h0")
-        days[d] = dict(
-            wind=round(max(wspd)), windAvg=round(sum(wspd) / len(wspd)), gust=round(max(win("fu3010h1"))),
-            dir=round(dirs[wspd.index(max(wspd))]) if dirs and len(dirs) == len(wspd) else None,
-            t9=round(vals[("tre200h0", 9)][0], 1) if ("tre200h0", 9) in vals else None,
-            tmax=round(max(win("tre200h0")), 1), tmin=round(min(series_h("tre200h0", 0, 10) or [0]), 1),
-            pr=round(sum(win("rre150h0")), 1), prNight=round(night_pr, 1), prDay=round(sum(series_h("rre150h0", 0, 24)), 1),
-            pp=round(max(pp)) if pp else None,
-            sun=round(sum(win("sre000h0")) / 60, 1), low=round(sum(win("nprolohs")) / max(1, len(win("nprolohs"))), 2),
-            fl=round(vals[("zprfr0hs", 12)][0]) if ("zprfr0hs", 12) in vals else None,
-            flMin=round(min(fl)) if fl else None,
-            hr=hr)
-        w24, g24 = series_h("fu3010h0", 0, 24), series_h("fu3010h1", 0, 24)   # Wind über den ganzen Tag (Schneeverfrachtung)
-        if len(w24) >= 12: days[d]["w24"] = round(max(w24))
-        if len(g24) >= 12: days[d]["g24"] = round(max(g24))
-        # Unsicherheit 8–15 Uhr: [Wind q10, Wind q90, Böe q90, Niederschlag q10, Niederschlag q90]
-        qw10, qw90, qg90, qr10, qr90 = (win(p) for p in PARAMS_Q)
-        if PQ and qw10 and qw90 and qg90 and qr10 is not None and qr90 is not None:
-            days[d]["q"] = [round(max(qw10)), round(max(qw90)), round(max(qg90)), round(sum(qr10), 1), round(sum(qr90), 1)]
-    # heute + 7 Tage (ab Tag 4 als Vorschau, ohne Stundenwerte, damit die Datei klein bleibt)
-    sel = sorted(days.items())[:8]
-    for i, (d, v) in enumerate(sel):
-        if i >= 4: v.pop("hr", None)
-    points[pid] = dict(sel)
-ok_pts = sum(1 for v in points.values() if len(v) >= 3)
-if ok_pts < 0.8 * len(pids):
-    sys.exit(f"FEHLER: nur {ok_pts}/{len(pids)} Prognosepunkte mit Daten")
-wx = dict(run=run, points=points)
+        runs = defaultdict(dict)
+        for k, a in item["assets"].items():
+            m = re.match(r"vnut12\.lssw\.(\d{12})\.(\w+)\.csv", k)
+            if m: runs[m.group(1)][m.group(2)] = a["href"]
+        ok = [r for r, ps in runs.items() if all(p in ps for p in PARAMS_H + PARAMS_3)]
+        okq = [r for r in ok if all(p in runs[r] for p in PARAMS_Q)]
+        if okq: ok = okq
+        if ok:
+            run = max(ok); hrefs = runs[run]; break
+    print("MeteoSwiss run", run)
+    if not run:
+        raise RuntimeError("kein vollständiger MeteoSchweiz-Prognoselauf gefunden")
+    pids = sorted(set(t["wx"]["id"] for t in tours if t.get("wx")) | set(t["rx"]["id"] for t in tours if t.get("rx")))
+    pat = "^(" + "|".join(pids) + ");"
+    series = defaultdict(lambda: defaultdict(dict))  # pid -> param -> time -> value
+    PQ = [p for p in PARAMS_Q if p in hrefs]
+    for p in PARAMS_H + PARAMS_3 + PQ:
+        cmd = f"curl -s --max-time 300 '{hrefs[p]}' | grep -E '{pat}'"
+        out = subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout
+        for line in out.splitlines():
+            pid, _, t, v = line.split(";")[:4]
+            try: series[pid][p][t] = float(v)
+            except ValueError: pass
+        print("  ", p, len(out.splitlines()))
+
+    def local(tstr):  # UTC yyyymmddHHMM -> Europe/Zurich
+        return dt.datetime.strptime(tstr, "%Y%m%d%H%M").replace(tzinfo=dt.timezone.utc).astimezone(ZH)
+
+    points = {}
+    for pid in pids:
+        S = series[pid]
+        byday = defaultdict(lambda: defaultdict(list))
+        hourly = defaultdict(list)
+        for p in PARAMS_H + PQ:
+            for t, v in S[p].items():
+                lt = local(t)
+                byday[lt.strftime("%Y-%m-%d")][(p, lt.hour)].append(v)
+        days = {}
+        for d, vals in sorted(byday.items()):
+            def series_h(p, h0, h1):
+                return [vals[(p, h)][0] for h in range(h0, h1) if (p, h) in vals]
+            win = lambda p: series_h(p, 8, 15)
+            if len(win("fu3010h0")) < 5:
+                continue
+            night_pr = sum(series_h("rre150h0", 0, 8))
+            fl = series_h("zprfr0hs", 0, 24)
+            hr = []
+            for h in range(6, 18):
+                hr.append([h, *(round(vals[(p, h)][0], 1) if (p, h) in vals else None for p in ("fu3010h0", "fu3010h1", "dkl010h0", "tre200h0", "rre150h0", "sre000h0"))])
+            # probability of precipitation (3h steps) in 08-15
+            pp = []
+            for t, v in S["rp0003i0"].items():
+                lt = local(t)
+                if lt.strftime("%Y-%m-%d") == d and 9 <= lt.hour <= 17: pp.append(v)
+            dirs = win("dkl010h0"); wspd = win("fu3010h0")
+            days[d] = dict(
+                wind=round(max(wspd)), windAvg=round(sum(wspd) / len(wspd)), gust=round(max(win("fu3010h1"))),
+                dir=round(dirs[wspd.index(max(wspd))]) if dirs and len(dirs) == len(wspd) else None,
+                t9=round(vals[("tre200h0", 9)][0], 1) if ("tre200h0", 9) in vals else None,
+                tmax=round(max(win("tre200h0")), 1), tmin=round(min(series_h("tre200h0", 0, 10) or [0]), 1),
+                pr=round(sum(win("rre150h0")), 1), prNight=round(night_pr, 1), prDay=round(sum(series_h("rre150h0", 0, 24)), 1),
+                pp=round(max(pp)) if pp else None,
+                sun=round(sum(win("sre000h0")) / 60, 1), low=round(sum(win("nprolohs")) / max(1, len(win("nprolohs"))), 2),
+                fl=round(vals[("zprfr0hs", 12)][0]) if ("zprfr0hs", 12) in vals else None,
+                flMin=round(min(fl)) if fl else None,
+                hr=hr)
+            w24, g24 = series_h("fu3010h0", 0, 24), series_h("fu3010h1", 0, 24)   # Wind über den ganzen Tag (Schneeverfrachtung)
+            if len(w24) >= 12: days[d]["w24"] = round(max(w24))
+            if len(g24) >= 12: days[d]["g24"] = round(max(g24))
+            # Unsicherheit 8–15 Uhr: [Wind q10, Wind q90, Böe q90, Niederschlag q10, Niederschlag q90]
+            qw10, qw90, qg90, qr10, qr90 = (win(p) for p in PARAMS_Q)
+            if PQ and qw10 and qw90 and qg90 and qr10 is not None and qr90 is not None:
+                days[d]["q"] = [round(max(qw10)), round(max(qw90)), round(max(qg90)), round(sum(qr10), 1), round(sum(qr90), 1)]
+        # heute + 7 Tage (ab Tag 4 als Vorschau, ohne Stundenwerte, damit die Datei klein bleibt)
+        sel = sorted(days.items())[:8]
+        for i, (d, v) in enumerate(sel):
+            if i >= 4: v.pop("hr", None)
+        points[pid] = dict(sel)
+    ok_pts = sum(1 for v in points.values() if len(v) >= 3)
+    if ok_pts < 0.8 * len(pids):
+        raise RuntimeError(f"nur {ok_pts}/{len(pids)} Prognosepunkte mit Daten")
+    return dict(run=run, points=points)
+try:
+    wx = fetch_wx(); points = wx["points"]   # free_wind() ergänzt diese Punkte
+except Exception as e:
+    if not prev.get("wx"): sys.exit(f"FEHLER: MeteoSchweiz-Prognose nicht verfügbar ({e}) und kein Vorstand")
+    print("MeteoSchweiz fehlgeschlagen, Vorstand bleibt:", e, file=sys.stderr); wx = None; points = {}; stale.append("wx")
 
 # ---------------- DAV / GeoSphere Austria Bergwetter ----------------
 # Regionen mit Schweizer Anteil (id -> Seite alpenverein.de/bergwetter)
@@ -214,6 +234,8 @@ try:
     dav["updated"] = um.group(1) if um else None
 except Exception as e:
     print("DAV failed", e, file=sys.stderr)
+if not dav.get("regions") and (prev.get("dav") or {}).get("regions"):
+    print("DAV: Vorstand bleibt", file=sys.stderr); dav = prev["dav"]; stale.append("dav")
 print("DAV Regionen", {k: len(v["days"]) for k, v in (dav.get("regions") or {}).items()},
       "Tage", list((dav.get("days") or {}).keys()), "westalpen", list((dav.get("westalpen") or {}).keys()), "aktualisiert", dav.get("updated"))
 
@@ -294,7 +316,9 @@ def snow_stations():
 snow_st = snow_stations()
 print("Schneestationen", len(snow_st))
 if len(snow_st) < 50:
-    sys.exit("FEHLER: zu wenige Schneehöhen-Messungen")
+    old = (prev.get("snow") or {}).get("st") or []
+    if len(old) < 50: sys.exit("FEHLER: zu wenige Schneehöhen-Messungen und kein Vorstand")
+    print("Schneestationen: Vorstand bleibt", len(old), file=sys.stderr); snow_st = old; stale.append("snow")
 
 # ---------------- SLF-Schneekarten (Modell OSHD, wie in White Risk): Schneehöhe + Neuschnee 24/48/72 h ----------------
 def decode_polyline(s):
@@ -437,6 +461,7 @@ try:
     print("SLF-Schneekarte", snowmap["hsValid"], "Neuschnee", snowmap["hnValid"], "Touren", len(snowmap["tours"]))
 except Exception as e:
     print("SLF-Schneekarte fehlgeschlagen", e, file=sys.stderr); snowmap = None
+    if prev.get("snowmap"): print("SLF-Schneekarte: Vorstand bleibt", file=sys.stderr); snowmap = prev["snowmap"]; stale.append("snowmap")
 
 # ---------------- Wind in der freien Atmosphäre (Bergwetter, Kammwind) ----------------
 def free_wind():
@@ -473,6 +498,7 @@ def free_wind():
             print("Kammwind Block", ci + 1, "von", len(chunks), "fehlgeschlagen", str(e)[:100], file=sys.stderr)
     return n, ok, len(chunks)
 try:
+    if wx is None: raise RuntimeError("übersprungen, Wetter aus dem Vorstand enthält den Kammwind schon")
     n, ok, nch = free_wind()
     print("Kammwind (freie Atmosphäre): Tage", n, "Blöcke ok", ok, "von", nch)
 except Exception as e:
@@ -500,9 +526,16 @@ def pack_wx(w):
                     for d, v in days.items()}
     return {**{k: v for k, v in w.items() if k != "points"}, "pk": 1, "cols": cols, "points": pts}
 
-cond = dict(generated=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), slf=slf, wx=pack_wx(wx), dav=dav,
+cond = dict(generated=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), slf=slf,
+            wx=pack_wx(wx) if wx is not None else prev["wx"], dav=dav,
             snow=dict(cols=["name", "lat", "lon", "elev", "hs", "src", "date"], st=snow_st), snowmap=snowmap)
+if stale: cond["stale"] = stale
+# Bulletin und Wetter beide alt: Zeitstempel nicht auffrischen, damit die Seite „Daten älter als 20 Stunden“ richtig anzeigt
+if "slf" in stale and "wx" in stale and prev.get("generated"): cond["generated"] = prev["generated"]
 tmp = f"{D}/conditions.json.tmp"
 json.dump(cond, open(tmp, "w"), ensure_ascii=False, separators=(",", ":"))
 os.replace(tmp, f"{D}/conditions.json")
-print("conditions.json", os.path.getsize(f"{D}/conditions.json"))
+print("conditions.json", os.path.getsize(f"{D}/conditions.json"), "aus dem Vorstand:", stale or "nichts")
+# Bulletin oder Wetter nur aus dem Vorstand: Datei ist geschrieben (bleibt nutzbar), der Lauf meldet aber einen Fehler (GitHub-Mail)
+if "slf" in stale or "wx" in stale:
+    sys.exit(f"FEHLER: aus dem Vorstand übernommen: {', '.join(stale)}")
