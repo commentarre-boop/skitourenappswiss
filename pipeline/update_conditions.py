@@ -239,6 +239,33 @@ if not dav.get("regions") and (prev.get("dav") or {}).get("regions"):
 print("DAV Regionen", {k: len(v["days"]) for k, v in (dav.get("regions") or {}).items()},
       "Tage", list((dav.get("days") or {}).keys()), "westalpen", list((dav.get("westalpen") or {}).keys()), "aktualisiert", dav.get("updated"))
 
+# ---------------- Passstatus (TCS): offen/geschlossen, für Fahrzeit und Touren an Passstrassen ----------------
+# Pro Pass [Status, Text]: "o" offen, "c" geschlossen, "r" anderes (z. B. eingeschränkt); Text nur, wenn nicht offen.
+def fetch_passes():
+    s = get("https://www.tcs.ch/de/tools/verkehrsinfo-verkehrslage/paesse-in-der-schweiz.php", timeout=60).decode("utf-8", "replace")
+    p, ats = {}, []
+    for it in s.split('<li class="item" data-search="')[1:]:
+        h2 = re.search(r"<h2>(.*?)</h2>", it, re.S); st = re.search(r'alt="Status"\s*/>\s*([^<]+?)\s*<', it, re.S)
+        if not h2 or not st: continue
+        name = strip(h2.group(1)).split(",")[0].strip()
+        word = st.group(1).strip().lower()
+        code = "o" if word.startswith("offen") else "c" if word.startswith("geschlossen") else "r"
+        info = re.search(r'status-additional-info">\s*(.*?)\s*</br>', it, re.S)
+        p[name] = [code] if code == "o" else [code, strip(info.group(1)) if info else ""]
+        a = re.search(r"Zuletzt aktualisiert am:\s*(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)", it)
+        if a:
+            d, mo, y, h, mi = map(int, a.groups())
+            ats.append(dt.datetime(y, mo, d, h, mi, tzinfo=ZH).astimezone(dt.timezone.utc))
+    if len(p) < 40: raise RuntimeError(f"nur {len(p)} Pässe gefunden")
+    at = max(ats).strftime("%Y-%m-%dT%H:%M:%SZ") if ats else None
+    return dict(src="TCS", at=at, p=p)
+try:
+    passes = fetch_passes()
+    print("Passstatus", len(passes["p"]), "Pässe, Stand", passes["at"], "geschlossen:", sum(1 for v in passes["p"].values() if v[0] == "c"))
+except Exception as e:
+    print("Passstatus fehlgeschlagen, Vorstand bleibt:", e, file=sys.stderr); passes = prev.get("passes")
+    if passes: stale.append("passes")
+
 # ---------------- Schneehöhen (SLF IMIS + SLF Beobachter + MeteoSchweiz manuell) ----------------
 def snow_stations():
     st = []
@@ -529,6 +556,7 @@ def pack_wx(w):
 cond = dict(generated=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), slf=slf,
             wx=pack_wx(wx) if wx is not None else prev["wx"], dav=dav,
             snow=dict(cols=["name", "lat", "lon", "elev", "hs", "src", "date"], st=snow_st), snowmap=snowmap)
+if passes: cond["passes"] = passes
 if stale: cond["stale"] = stale
 # Bulletin und Wetter beide alt: Zeitstempel nicht auffrischen, damit die Seite „Daten älter als 20 Stunden“ richtig anzeigt
 if "slf" in stale and "wx" in stale and prev.get("generated"): cond["generated"] = prev["generated"]

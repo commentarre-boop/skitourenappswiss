@@ -515,7 +515,7 @@ body.noscroll{overflow:hidden}
         <h3>Touren, Niveau, Anfahrt</h3>
         <ul><li>Alle Skitouren der SAC-Karte mit Start an einer offenen Strasse oder Bergbahn, ohne Hüttentouren.</li>
           <li>Touren über deinem Niveau sind ausgeblendet. Das Niveau gilt für die ganze Stufe: WS umfasst WS−, WS und WS+. Hochtouren auch (Gipfel ab 3800 m, Bahn ab ca. 1 h oder über 5 km Gletscher; einblendbar).</li>
-          <li>Anreise: Autofahrzeit ab deinem Ort plus geschätzte Bahnfahrt. Gesperrte Pässe werden umfahren, Autoverlad ist eingerechnet.</li></ul>
+          <li>Anreise: Autofahrzeit ab deinem Ort plus geschätzte Bahnfahrt. Gesperrte Pässe werden umfahren (Passstatus des TCS, sonst die übliche Wintersperre), Autoverlad ist eingerechnet. Starts an einer gesperrten Passstrasse gelten als nicht erreichbar; bis 1,5 km nach dem Ende der offenen Strasse wird der Fussweg angezeigt.</li></ul>
       </div>
       <div>
         <h3>Quellen</h3>
@@ -526,7 +526,7 @@ body.noscroll{overflow:hidden}
           <li><a href="https://www.srf.ch/meteo">SRF Meteo</a> und <a href="https://www.skitourenguru.ch/">Skitourenguru</a> zum Gegenprüfen (keine offene Schnittstelle; jede Tour hat einen Direktlink auf ihre Position in Skitourenguru)</li>
           <li>Touren: SAC-Skitourenkarte (swisstopo); für Gipfel ohne Routeninfo in der Karte Grad und Hm aus dem <a href="https://www.sac-cas.ch/de/huetten-und-touren/sac-tourenportal/">SAC-Tourenportal</a> (öffentliche Gipfelseiten, jede solche Tour verlinkt ihre SAC-Route), sonst Grad aus der Steilheit geschätzt („ca.“); Schnee: SLF-Schneekarten (White Risk), SLF-Messnetz und MeteoSchweiz</li>
           <li>Wildruhezonen (BAFU/Kantone) und eidg. Wildschutzgebiete via geo.admin: Hinweis, wenn eine Route hindurchführt</li>
-          <li>Geodaten swisstopo (Landeskarte, SWISSIMAGE, Hangneigung ab 30°, Höhenprofil), 3D-Gelände Mapzen/AWS Terrain Tiles, Karten-Engine MapLibre, Fahrzeiten OSRM/OpenStreetMap</li>
+          <li>Geodaten swisstopo (Landeskarte, SWISSIMAGE, Hangneigung ab 30°, Höhenprofil), 3D-Gelände Mapzen/AWS Terrain Tiles, Karten-Engine MapLibre, Fahrzeiten OSRM/OpenStreetMap, Passstatus TCS</li>
         </ul>
       </div>
     </div>
@@ -850,6 +850,7 @@ const locLabel = () => { const o = curOrigin(); return !o ? '' : o.n === GPS_NAM
 /* Fahrzeit in Minuten: exakt live ab Ort/GPS (App, Web-App), sonst Matrix der Ortsgruppe (~5 km) */
 function travel(t) {
   const o = curOrigin(); if (!o) return null;
+  if (P.blk && P.blk.has(t.d)) return null;   // Start an einer gesperrten Passstrasse (passState)
   if (o.tm) return o.tm[t.d] ?? null;
   if (o.c == null) return null;
   const ch = (P.m[o.c] || '')[t.d]; if (!ch || ch === '.') return null;
@@ -1235,8 +1236,8 @@ function evalTour(t, day) {
     // Niveau = ganze Stufe: WS umfasst WS-, WS und WS+ (ZS- gehört zu ZS). Leichtere Stufen etwas weniger Punkte.
     const tooHard = g > S.lvl + 0.34, gLo = S.lvl - 0.34;
     const dScore = g >= gLo ? 100 : 100 - (gLo - g) * 30, above = false;
-    const noLoc = !curOrigin();
-    const far = !noLoc && (tr == null || tr > S.drive);
+    const noLoc = !curOrigin(), blk = P.blk ? P.blk.get(t.d) || null : null;
+    const far = !!blk || (!noLoc && (tr == null || tr > S.drive));
     const hrs = tourHours(t);
     const short = (S.minH > 0 && hrs < S.minH - 0.01) || (S.minHm > 0 && t.ascent < S.minHm);
     const long = (S.maxH < H_MAX && hrs > S.maxH + 0.01) || (S.maxHm < HM_MAX && t.ascent > S.maxHm);
@@ -1259,7 +1260,7 @@ function evalTour(t, day) {
     const lead = Math.round((Date.parse(day + 'T12:00:00Z') - Date.parse(zd(new Date()) + 'T12:00:00Z')) / 864e5);
     const fresh = ao ? ao.S3 : lead <= 1 && sn.m && sn.m.hn3 != null ? sn.m.hn3 : 0;
     const pow = powderOf(t, day, wx, sn, fresh);
-    return {t, day, tr, dr, av, av0, avHi, ao, wx, sn, dScore, tScore, tot, lo, hi, pv, ns, fresh, pow, verdict, tooHard, above, far, short, long, glacier, noLoc, hidden: tooHard || far || short || long || glacier};
+    return {t, day, tr, dr, av, av0, avHi, ao, wx, sn, dScore, tScore, tot, lo, hi, pv, ns, fresh, pow, verdict, tooHard, above, far, blk, short, long, glacier, noLoc, hidden: tooHard || far || short || long || glacier};
   }
 }
 /* RUNNER:END */
@@ -1386,7 +1387,8 @@ function pointsOf(r) {
     : `Gletscher: ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km, Spalten möglich`);
   if (r.tooHard) add('bad', `Schwieriger als dein Niveau (${t.grade})`);
   else if (r.above) add('warn', `Etwas schwieriger als dein Niveau (${t.grade})`);
-  if (r.far) add('warn', `Anfahrt länger als dein Limit (${fmtMin(r.tr)})`);
+  for (const [cls, txt] of passNotes(t, r)) add(cls, txt);
+  if (r.far && !r.blk) add('warn', `Anfahrt länger als dein Limit (${fmtMin(r.tr)})`);
   if (t.lift) add('warn', `Mit Bahn (${t.lift}, ca. ${fmtMin(t.liftMin)}): Betriebszeiten prüfen`);
   if (t.liftOpt) add('info', `Abkürzung mit Bahn: ${t.liftOpt}`);
   if (t.noLift) add('info', t.noLift);
@@ -1576,8 +1578,8 @@ function fillProfiles() {
 }
 function cardHTML(r, i) {
   const {t} = r, open = S.open.has(t.id), fav = S.fav.includes(t.id), done = (S.log[t.id] || []).map(e => dfull(e.d)).join(', ');
-  const drive = r.noLoc ? 'Anfahrt: Standort wählen' : `<b>${fmtMin(r.tr)}</b> ab ${esc(locLabel())}${t.lift ? ` <span class="nw" title="Auto ${fmtMin(r.dr)}, Bahn ca. ${fmtMin(t.liftMin)}">inkl. Bahn</span>` : ''}`;
-  const off = r.tooHard ? ['über deinem Niveau', ' hard'] : r.far ? ['Anfahrt zu lang', ''] : r.short ? ['kürzer als gewünscht', ''] : r.long ? ['länger als gewünscht', ''] : r.above ? ['etwas über deinem Niveau', ''] : null;
+  const drive = r.blk ? `<b>${esc(P.pst[r.blk.p].name)} gesperrt</b>` : r.noLoc ? 'Anfahrt: Standort wählen' : `<b>${fmtMin(r.tr)}</b> ab ${esc(locLabel())}${t.lift ? ` <span class="nw" title="Auto ${fmtMin(r.dr)}, Bahn ca. ${fmtMin(t.liftMin)}">inkl. Bahn</span>` : ''}`;
+  const off = r.tooHard ? ['über deinem Niveau', ' hard'] : r.far ? [r.blk ? 'mit dem Auto nicht erreichbar' : 'Anfahrt zu lang', ''] : r.short ? ['kürzer als gewünscht', ''] : r.long ? ['länger als gewünscht', ''] : r.above ? ['etwas über deinem Niveau', ''] : null;
   const sub = [esc(t.route), `<b>${t.elev} m</b>`, `<b>${t.ascent} Hm</b>`, `<b>${esc(gradeTxt(t))}</b>`, t.time ? `<b>${esc(fmtT(t.time))}</b>` : '', drive,
     t.gl ? `<span class="gl" title="Route ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km auf Gletscher">${hochOf(t) ? 'Hochtour' : 'Gletscher'}</span>` : '',
     r.pow ? `<span class="pow" title="Ca. ${r.pow} cm Neuschnee, wenig Wind, kalt genug">Pulver wahrscheinlich</span>` : '',
@@ -1751,7 +1753,7 @@ function bestHTML(r) {
   const {t, wx} = r;
   const head = (r.verdict === 'good' ? (r.pow ? 'Top-Tour mit Pulver' : 'Beste Wahl') : r.verdict === 'mid' ? 'Beste Wahl, mit Vorsicht' : 'Eher verzichten') + (r.pv ? ' (Vorschau)' : '');
   // r.ao: siehe avOutlook
-  const drive = r.noLoc ? 'Standort wählen für die Fahrzeit' : `<span class="nw">${fmtMin(r.tr)}</span> ab ${esc(locLabel())}${t.lift ? ' <span class="nw">inkl. Bahn</span>' : ''}`;
+  const drive = r.blk ? `<span class="nw">${esc(P.pst[r.blk.p].name)} gesperrt</span>` : r.noLoc ? 'Standort wählen für die Fahrzeit' : `<span class="nw">${fmtMin(r.tr)}</span> ab ${esc(locLabel())}${t.lift ? ' <span class="nw">inkl. Bahn</span>' : ''}`;
   return `<div class="best"><div><div class="k">${head} für ${esc(dlab(DAYS[S.day]))}</div><h2>${esc(t.name)}</h2></div>
     ${scoreHTML(r, r.pv ? `Vorschau: je nach Wetter ${r.lo}–${r.hi}` : '')}
     <p>${esc(t.route)} · ${t.ascent} Hm · ${esc(gradeTxt(t))} · ${drive}</p>
@@ -1781,6 +1783,7 @@ function dayWarn() {
   return out;
 }
 function update() {
+  passState();
   RES = evaluate();
   const favs = RES.filter(r => S.fav.includes(r.t.id));
   const dones = RES.filter(r => S.log[r.t.id]);
@@ -1842,10 +1845,11 @@ function listHTML() {
   const zi = $('#zipIn'); if (zi) zi.onclick = () => pickFiles('.zip,application/zip', false, f => phRestore(f[0]));
   phHydrate($('#list'));
   const rb = $('#rsBtn'); if (rb) rb.onclick = () => { const s = prompt('Sicherungs-Link einfügen (aus Notizen, Mail oder Chat):'); if (s && s.trim()) applyBackup(s); };
-  const tooHard = RES.filter(r => r.tooHard).length, gl = RES.filter(r => r.glacier && !r.tooHard).length, far = RES.filter(r => r.far && !r.tooHard && !r.glacier).length,
+  const tooHard = RES.filter(r => r.tooHard).length, gl = RES.filter(r => r.glacier && !r.tooHard).length, far = RES.filter(r => r.far && !r.blk && !r.tooHard && !r.glacier).length,
+    blk = RES.filter(r => r.blk && !r.tooHard && !r.glacier).length,
     short = RES.filter(r => (r.short || r.long) && !r.far && !r.tooHard && !r.glacier).length;
   $('#listSub').textContent = S.view === 'fav' ? `${favs.length} Favoriten, aktuelle Bewertung` : S.view === 'done' ? `${dones.length} gemachte Touren, zuletzt gemachte zuerst` : `${RES.length - hid} von ${RES.length} Touren`;
-  const parts = [far ? `${far} Touren liegen über ${fmtMin(S.drive).replace(' 00', '')} Anfahrt` : '', tooHard ? `${tooHard} sind über deinem Niveau` : '', gl ? (S.gt ? `${gl} sind Hochtouren` : `${gl} führen über Gletscher`) : '', short ? `${short} passen nicht zu Aufstieg/Höhenmeter` : ''].filter(Boolean);
+  const parts = [far ? `${far} Touren liegen über ${fmtMin(S.drive).replace(' 00', '')} Anfahrt` : '', blk ? `${blk} starten an einer gesperrten Passstrasse` : '', tooHard ? `${tooHard} sind über deinem Niveau` : '', gl ? (S.gt ? `${gl} sind Hochtouren` : `${gl} führen über Gletscher`) : '', short ? `${short} passen nicht zu Aufstieg/Höhenmeter` : ''].filter(Boolean);
   $('#hiddenNote').innerHTML = hid && !own ? `${parts.join(', ')}. <button class="linkbtn" id="allBtn" type="button">${S.all ? 'Ausblenden' : 'Trotzdem anzeigen'}</button>` : '';
   const ab = $('#allBtn'); if (ab) ab.onclick = () => { S.all = !S.all; update(); };
 }
@@ -2506,11 +2510,13 @@ function map2Sync(vis, o, b) {
   m2Mk.forEach(m => m.remove());
   m2Mk = vis.slice(0, 10).map((r, i) => {
     const e = document.createElement('button'); e.type = 'button'; e.className = 'mk2 ' + r.verdict + (S.sel === r.t.id ? ' sel' : ''); e.textContent = i + 1;
-    e.setAttribute('aria-label', `${i + 1}. ${r.t.name}, ${r.tot} Punkte`);
     e.onclick = ev => { ev.stopPropagation(); m2Popup(r.t.id); };
-    return new maplibregl.Marker({element:e}).setLngLat([r.t.summit[1], r.t.summit[0]]).addTo(M2);
+    const mk = new maplibregl.Marker({element:e}).setLngLat([r.t.summit[1], r.t.summit[0]]).addTo(M2);
+    e.setAttribute('aria-label', `${i + 1}. ${r.t.name}, ${r.tot} Punkte`);   // nach addTo: MapLibre setzt sonst „Map marker“
+    return mk;
   }).reverse();
-  if (o) { const e = document.createElement('div'); e.className = 'mk2o'; e.title = o.n === GPS_NAME ? 'Mein Standort' : o.n; m2Mk.push(new maplibregl.Marker({element:e}).setLngLat([o.lo, o.la]).addTo(M2)); }
+  if (o) { const e = document.createElement('div'); e.className = 'mk2o'; e.title = o.n === GPS_NAME ? 'Mein Standort' : o.n; m2Mk.push(new maplibregl.Marker({element:e}).setLngLat([o.lo, o.la]).addTo(M2));
+    e.setAttribute('role', 'img'); e.setAttribute('aria-label', 'Abfahrtsort: ' + e.title); }
   const key = vis.slice(0, 40).map(r => r.t.id).join() + '|' + (o ? o.n : '');
   if (key !== m2Key && !S.sel) { m2Key = key; M2.fitBounds(b, {padding:{top:30, bottom:46, left:30, right:48}, duration:0, maxZoom:11}); }
   m2Route();
@@ -2592,7 +2598,7 @@ function wxSection() {
   if (wa && (!dd || wa.text !== dd.text)) h += `<p><b>${esc(wa.title)}.</b> ${esc(wa.text.slice(0, 700))}${wa.text.length > 700 ? ' …' : ''}</p>`;
   const bl = dd && dd.blocks ? Object.entries(dd.blocks) : [];
   if (bl.length) {
-    h += `<div class="scroll"><table><thead><tr><th>Zeit</th><th class="n">Wind 3500 m</th><th class="n">Böen</th><th class="n">2500 m</th><th class="n">0°-Grenze</th><th class="n">Schneefall&shy;grenze</th><th class="n">Sonne</th><th class="n">Neuschnee</th></tr></thead><tbody>`
+    h += `<div class="scroll" tabindex="0" role="region" aria-label="Bergwetter nach Tageszeit"><table><thead><tr><th>Zeit</th><th class="n">Wind 3500 m</th><th class="n">Böen</th><th class="n">2500 m</th><th class="n">0°-Grenze</th><th class="n">Schneefall&shy;grenze</th><th class="n">Sonne</th><th class="n">Neuschnee</th></tr></thead><tbody>`
       + bl.map(([k, v]) => `<tr><td>${esc(k.replace('-', '–'))} Uhr</td><td class="n">${esc(v.wind_speed_3500m_kmh)} km/h ${esc(v.wind_direction_3500m || '')}</td><td class="n">${esc(v.wind_gusts_3500m_kmh)}</td><td class="n">${esc(v.temperature_2500m_C)}°</td><td class="n">${esc(v.frost_line_m)} m</td><td class="n">${esc(v.snow_line_m)} m</td><td class="n">${esc(v.sunshine_hours)} h</td><td class="n">${esc(v.new_snow_cm)} cm</td></tr>`).join('')
       + `</tbody></table></div>`;
   } else if (!dd || !dd.text) h += `<p>Für diesen Tag liegt noch kein Bergwetterbericht vor.</p>`;
@@ -2843,6 +2849,7 @@ function applyBase(nb) {
     dav:nb.dav && nb.dav.regions && Object.keys(nb.dav.regions).length ? nb.dav : C.dav,
     snow:nb.snow && nb.snow.st && nb.snow.st.length ? nb.snow : C.snow,
     snowmap:C.snowmap && C.snowmap.live ? C.snowmap : (nb.snowmap || C.snowmap),
+    passes:nb.passes && !(C.passes && C.passes.at > nb.passes.at) ? nb.passes : C.passes,
     generated:nb.generated > C.generated ? nb.generated : C.generated};
 }
 let LIVE_TRY = 0;
@@ -2884,10 +2891,60 @@ function setupAutoRefresh() {
   setInterval(() => { if (document.visibilityState === 'visible') { autoRefresh(EVERY_MS); if (LIVE.state !== 'loading') status(); } }, 60e3);
 }
 const corrMin = (sec, m) => { if (sec == null) return null; const v = sec ? (m / 1000) / (sec / 3600) : 0; const f = v <= 60 ? 1 : Math.max(0.82, 1 - 0.18 * (v - 60) / 25); return sec * f / 60; };
-/* Live-Fahrzeiten ab einem Punkt (OSRM) mit Umfahrung wintergesperrter Pässe und Autoverlad (Netz aus places.json) */
+/* Passstatus (TCS über conditions.json) → P.pst. Gesperrt heisst: laut TCS geschlossen, ohne Status die übliche Wintersperre (w).
+   Parkplätze hinter dem Ende der offenen Strasse (net.on aus pipeline/drive_net.py): bis net.walk km zu Fuss (P.walk), weiter weg mit
+   dem Auto nicht erreichbar (P.blk). Ändert sich, welche Pässe gesperrt sind, werden die Live-Fahrzeiten neu gerechnet. */
+let PASS_SIG = null;
+function passState() {
+  const N = P.net, st = (C && C.passes && C.passes.p) || {};
+  P.pst = N ? N.P.map(([, , name, w, a, b]) => { const s = st[name]; return {name, w, a, b, s:s ? s[0] : null, txt:(s && s[1]) || '', closed:s ? s[0] === 'c' : !!w}; }) : [];
+  const blk = new Map(), walk = new Map();
+  for (const [j, p, km, side] of (N && N.on) || []) {
+    const x = P.pst[p]; if (!x.closed) continue;
+    const m = km > N.walk ? blk : walk, e = {p, km, end:side ? x.b : x.a}, o = m.get(j);
+    if (!o || km < o.km) m.set(j, e);
+  }
+  for (const j of blk.keys()) walk.delete(j);
+  P.blk = blk; P.walk = walk;
+  const sig = P.pst.map(x => x.closed ? 1 : 0).join('');
+  if (PASS_SIG != null && sig !== PASS_SIG) {
+    for (const o of P.byName.values()) { o.tm = null; o.tx = null; }
+    setTimeout(() => liveTravelFor(curOrigin()), 0);
+  }
+  PASS_SIG = sig;
+}
+const tcsAt = () => C && C.passes && C.passes.at ? `TCS, ${new Date(C.passes.at).toLocaleString('de-CH', {timeZone:'Europe/Zurich', day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'})}` : '';
+/* Hinweise zur Anfahrt über eine Passstrasse: [Klasse, Text] */
+function passNotes(t, r) {
+  const out = []; if (!P.pst || !P.pst.length) return out;
+  const src = x => x.s ? ` (${tcsAt()}${x.txt ? ': ' + x.txt : ''})` : ' (übliche Wintersperre)';
+  const b = P.blk && P.blk.get(t.d), w = P.walk && P.walk.get(t.d);
+  if (b) { const x = P.pst[b.p]; out.push(['bad', `${x.name} gesperrt: Start mit dem Auto nicht erreichbar, Strasse offen bis ${b.end} (dann noch ca. ${kmTxt(b.km)} km)${src(x)}`]); }
+  else if (w) { const x = P.pst[w.p]; out.push(['warn', `${x.name} gesperrt: Strasse offen bis ${w.end}, ab dort ca. ${kmTxt(w.km)} km zu Fuss zum Start${src(x)}`]); }
+  const o = curOrigin(), p = !b && o && o.tx ? o.tx[t.d] : null;
+  if (p != null && P.pst[p]) out.push(['info', `${P.pst[p].name} gesperrt: Anfahrt über den Umweg gerechnet`]);
+  return out;
+}
+/* Live-Fahrzeiten ab einem Punkt (OSRM). Wege über einen gesperrten Pass (passState) werden durch den besten Weg über Knoten und
+   Autoverlad ersetzt (Netz aus places.json, pipeline/drive_net.py). Ergebnis: tm = Minuten pro Parkplatz, tx = {Parkplatz: Pass} für
+   die umgeleiteten Wege. */
 const dec2 = (s, j) => { const a = s[2 * j], b = s[2 * j + 1]; return a === '_' && b === '_' ? null : (A64.indexOf(a) * 64 + A64.indexOf(b)) / 10; };
+const bit = (s, j) => (A64.indexOf(s[j / 6 | 0]) >> (j % 6)) & 1;
+function netFor(CL) {
+  // Wege zwischen den Knoten: kk umfährt die Pässe mit Wintersperre. Ist der Status anders, neu aus kr ohne die Paare über gesperrte Pässe.
+  const N = P.net, nK = N.K.length, W1 = N.P.map((x, i) => x[3] ? i : -1).filter(i => i >= 0);
+  const extra = CL.filter(p => !N.P[p][3]);
+  if (!N.kr || (CL.length === W1.length && !extra.length)) return {kk:N.kk, extra:[]};
+  const INF = 1e9, kk = N.kr.map((row, a) => row.map((v, b) => a === b ? 0 : v == null ? INF : v));
+  for (const p of CL) for (const [a, b] of N.kx[p] || []) kk[a][b] = INF;
+  const ki = new Map(N.K.map((k, i) => [k[2], i]));
+  for (const [a, b, m] of N.trains) { const i = ki.get(a), j = ki.get(b); if (i == null || j == null) continue; kk[i][j] = Math.min(kk[i][j], m); kk[j][i] = Math.min(kk[j][i], m); }
+  for (let m = 0; m < nK; m++) for (let a = 0; a < nK; a++) { const am = kk[a][m]; if (am >= INF) continue; for (let b = 0; b < nK; b++) if (am + kk[m][b] < kk[a][b]) kk[a][b] = am + kk[m][b]; }
+  return {kk:kk.map(row => row.map(v => v >= INF ? null : v)), extra:extra.map(p => new Map((N.dx[p] || []).map(([k, s]) => [k, s])))};
+}
 async function liveTravel(la, lo) {
-  const N = P.net, nD = P.dests.length, nK = N.K.length, nP = N.P.length, INF = 1e9;
+  const N = P.net, nD = P.dests.length, nK = N.K.length, INF = 1e9;
+  const CL = P.pst.map((x, i) => x.closed ? i : -1).filter(i => i >= 0), {kk:KK, extra} = netFor(CL);
   const tgt = P.dests.concat(N.K.map(k => [k[0], k[1]]), N.P.map(p => [p[0], p[1]]));
   const dur = new Array(tgt.length).fill(null), dis = new Array(tgt.length).fill(null);
   for (let j = 0; j < tgt.length; j += 240) {
@@ -2897,34 +2954,41 @@ async function liveTravel(la, lo) {
     if (d.code !== 'Ok') throw new Error('Routing');
     d.durations[0].forEach((v, i) => { dur[j + i] = v; dis[j + i] = d.distances[0][i]; });
   }
-  // Weg über einen gesperrten Pass p, wenn t(o,p) + t(p,Ziel) ≈ t(o,Ziel)
-  const crosses = (j, viaP) => { const t = dur[j]; if (t == null) return false;
-    for (let p = 0; p < nP; p++) { const a = dur[nD + nK + p], b = viaP(p); if (a != null && b != null && a > 60 && b > 60 && a + b - t < N.tol) return true; }
-    return false; };
-  const valid = (j, viaP) => dur[j] == null || crosses(j, viaP) ? INF : corrMin(dur[j], dis[j]);
-  const vk = N.K.map((_, k) => valid(nD + k, p => N.pk[p][k]));
-  const best = N.K.map((_, b) => { let m = INF; for (let a = 0; a < nK; a++) { const kk = N.kk[a][b]; if (kk != null && vk[a] + kk < m) m = vk[a] + kk; } return m; });
-  const out = [];
+  // Weg über einen gesperrten Pass p, wenn t(o,p) + t(p,Ziel) ≈ t(o,Ziel); Ergebnis: Pass oder -1
+  const cross = (j, viaP) => { const t = dur[j]; if (t == null) return -1;
+    for (const p of CL) { const a = dur[nD + nK + p], b = viaP(p); if (a != null && b != null && a > 60 && b > 60 && a + b - t < N.tol) return p; }
+    return -1; };
+  const vk = N.K.map((_, k) => dur[nD + k] == null || cross(nD + k, p => N.pk[p][k]) >= 0 ? INF : corrMin(dur[nD + k], dis[nD + k]));
+  const best = N.K.map((_, b) => { let m = INF; for (let a = 0; a < nK; a++) { const v = KK[a][b]; if (v != null && vk[a] + v < m) m = vk[a] + v; } return m; });
+  const tm = [], tx = {};
   for (let j = 0; j < nD; j++) {
-    const direct = valid(j, p => { const v = dec2(N.pd[p], j); return v == null ? null : v * 60; });
-    let alt = INF; for (let b = 0; b < nK; b++) { if (best[b] >= INF) continue; const kd = dec2(N.kd[b], j); if (kd != null && best[b] + kd < alt) alt = best[b] + kd; }
-    const m = Math.min(direct, alt); out.push(m >= INF ? null : Math.round(m));
+    const cp = cross(j, p => { const v = dec2(N.pd[p], j); return v == null ? null : v * 60; });
+    const direct = dur[j] == null || cp >= 0 ? INF : corrMin(dur[j], dis[j]);
+    let alt = INF;
+    for (let b = 0; b < nK; b++) {
+      if (best[b] >= INF) continue; const kd = dec2(N.kd[b], j);
+      if (kd == null || best[b] + kd >= alt || extra.some(x => { const s = x.get(b); return s && bit(s, j); })) continue;
+      alt = best[b] + kd;
+    }
+    const m = Math.min(direct, alt); tm.push(m >= INF ? null : Math.round(m));
+    if (cp >= 0 && m < INF) tx[j] = cp;
   }
-  if (out.filter(v => v != null).length < nD * 0.5) throw new Error('Routing unvollständig');
-  return out;
+  if (tm.filter(v => v != null).length < nD * 0.5) throw new Error('Routing unvollständig');
+  return {tm, tx};
 }
-/* Live-Fahrzeiten für den gewählten Ort (App/Web-App), pro Ort 7 Tage gespeichert */
-const TT_KEY = 'skitourenplaner.travel.v2';
+/* Live-Fahrzeiten für den gewählten Ort (App/Web-App), pro Ort und Passstatus 7 Tage gespeichert */
+const TT_KEY = 'skitourenplaner.travel.v3';
 async function liveTravelFor(o) {
   if (!LIVE_OK || !o || o.tm || !P.net) return;
   let cache = {};
-  try { cache = JSON.parse(localStorage.getItem(TT_KEY) || '{}') || {}; } catch(e) {}
-  const ck = `${o.n}|${o.la}|${o.lo}|${P.dests.length}`, hit = cache[ck];
-  if (hit && Date.now() - hit.at < 7 * 864e5 && Array.isArray(hit.tm) && hit.tm.length === P.dests.length) { o.tm = hit.tm; if (curOrigin() === o) { update(); wxTopUp(); } return; }
+  try { localStorage.removeItem('skitourenplaner.travel.v2'); cache = JSON.parse(localStorage.getItem(TT_KEY) || '{}') || {}; } catch(e) {}
+  const sig = PASS_SIG, ck = `${o.n}|${o.la}|${o.lo}|${P.dests.length}|${sig}`, hit = cache[ck];
+  if (hit && Date.now() - hit.at < 7 * 864e5 && Array.isArray(hit.tm) && hit.tm.length === P.dests.length) { o.tm = hit.tm; o.tx = hit.tx || {}; if (curOrigin() === o) { update(); wxTopUp(); } return; }
   try {
-    const tm = await liveTravel(o.n === GPS_NAME ? Math.round(o.la * 100) / 100 : o.la, o.n === GPS_NAME ? Math.round(o.lo * 100) / 100 : o.lo);   // GPS gerundet (~1 km), genauer Standort verlässt das Gerät nicht
-    o.tm = tm;
-    cache[ck] = {at:Date.now(), tm};
+    const {tm, tx} = await liveTravel(o.n === GPS_NAME ? Math.round(o.la * 100) / 100 : o.la, o.n === GPS_NAME ? Math.round(o.lo * 100) / 100 : o.lo);   // GPS gerundet (~1 km), genauer Standort verlässt das Gerät nicht
+    if (sig !== PASS_SIG) return;   // Passstatus inzwischen anders: passState hat neu gestartet
+    o.tm = tm; o.tx = tx;
+    cache[ck] = {at:Date.now(), tm, tx};
     const keys = Object.keys(cache).sort((a, b) => cache[b].at - cache[a].at).slice(0, 6);
     try { localStorage.setItem(TT_KEY, JSON.stringify(Object.fromEntries(keys.map(k => [k, cache[k]])))); } catch(e) {}
     if (curOrigin() === o) { update(); wxTopUp(); }
@@ -3051,7 +3115,8 @@ async function open3D(id) {
   const place = () => {
     mk3d.forEach(m => m.remove()); mk3d = [];
     const add = (ll, html, cls) => { const el = document.createElement('div'); el.className = 'mk3d ' + cls; el.innerHTML = html;
-      mk3d.push(new maplibregl.Marker({element:el, anchor:'bottom'}).setLngLat([ll[1], ll[0]]).addTo(ML)); };
+      mk3d.push(new maplibregl.Marker({element:el, anchor:'bottom'}).setLngLat([ll[1], ll[0]]).addTo(ML));
+      el.setAttribute('role', 'img'); el.setAttribute('aria-label', el.textContent); };
     add(ln ? ln[ln.length - 1] : t.summit, `▲ ${esc(t.name.split(' / ')[0])} ${t.elev} m`, 'top');
     add(ln ? ln[0] : t.startLL, `Start ${t.startElev} m`, 'st');
     ML.getSource('route').setData(ln ? routeFeatures(t, ln) : {type:'FeatureCollection', features:[]});
