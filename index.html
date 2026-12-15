@@ -151,7 +151,7 @@ input[type=range]:focus-visible::-moz-range-thumb{outline:3px solid var(--acc);o
 .listhead span{color:var(--mut);font-size:14px}
 ol.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .card{border:1px solid var(--line);border-radius:14px;background:var(--bg);scroll-margin-top:12px}
-.chead{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:11px 14px;cursor:pointer;border-radius:13px}
+.chead{display:grid;grid-template-columns:minmax(30px,max-content) minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:11px 14px;cursor:pointer;border-radius:13px}
 @media(hover:hover){.chead:hover{background:color-mix(in srgb,var(--panel) 70%,transparent)}}
 .card.open .chead{border-radius:13px 13px 0 0}
 .cmain{min-width:0}
@@ -273,7 +273,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
  .ctlsum span:last-child{color:var(--acc);font-weight:600;white-space:nowrap;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 14px;min-height:40px;display:inline-flex;align-items:center;flex:none}
  .ctlband.fold .ctl,.ctlband.fold .weights{display:none}
  .ctlband:not(.fold) .ctlsum{margin-bottom:10px}
- .chead{grid-template-columns:22px minmax(0,1fr) auto;gap:0 10px;padding:10px 12px}
+ .chead{grid-template-columns:minmax(22px,max-content) minmax(0,1fr) auto;gap:0 10px;padding:10px 12px}
  .rank{font-size:20px}
  .ttl h3{font-size:18px}
  .card .score{width:42px;height:42px;font-size:17px}
@@ -298,6 +298,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .tsearch svg{position:absolute;left:13px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:var(--mut);pointer-events:none}
 @media(max-width:600px){.tsearch{flex-basis:100%;max-width:none}}
 .rank.na{font-size:20px;opacity:.7}
+.rank.rk3{font-size:16px;padding-top:6px}   /* ab Platz 100 (alle Touren, Suche) */
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);z-index:200;background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:14px;box-shadow:0 8px 24px rgb(0 0 0/.25);max-width:calc(100% - 40px);overflow-wrap:anywhere}
 .toast[hidden]{display:none}
 .prof{margin-top:4px}
@@ -515,7 +516,7 @@ body.noscroll{overflow:hidden}
         <h3>Touren, Niveau, Anfahrt</h3>
         <ul><li>Alle Skitouren der SAC-Karte mit Start an einer offenen Strasse oder Bergbahn, ohne Hüttentouren.</li>
           <li>Touren über deinem Niveau sind ausgeblendet. Das Niveau gilt für die ganze Stufe: WS umfasst WS−, WS und WS+. Hochtouren auch (Gipfel ab 3800 m, Bahn ab ca. 1 h oder über 5 km Gletscher; einblendbar).</li>
-          <li>Anreise: Autofahrzeit ab deinem Ort plus geschätzte Bahnfahrt. Gesperrte Pässe werden umfahren (Passstatus des TCS, sonst die übliche Wintersperre), Autoverlad ist eingerechnet. Starts an einer gesperrten Passstrasse gelten als nicht erreichbar; bis 1,5 km nach dem Ende der offenen Strasse wird der Fussweg angezeigt.</li></ul>
+          <li>Anreise: Autofahrzeit ab deinem Ort plus geschätzte Bahnfahrt. Gesperrte Pässe werden umfahren (Passstatus des TCS, sonst die übliche Wintersperre), Autoverlad ist eingerechnet. Starts an einer gesperrten Passstrasse gelten als nicht erreichbar; bis 1,5 km nach dem Ende der offenen Strasse wird der Fussweg angezeigt. Nennt der TCS, bis wohin geräumt ist (z. B. Susten bis Meien, Färnigen oder Gorezmettlen), gilt dieses Ende. Bergstrassen, die der TCS nicht führt (Hongrinstrasse), gelten im Winter als gesperrt.</li></ul>
       </div>
       <div>
         <h3>Quellen</h3>
@@ -1587,7 +1588,7 @@ function cardHTML(r, i) {
     .filter(Boolean).join('&nbsp;<i aria-hidden="true">·</i> ') + (off ? `&nbsp;<i aria-hidden="true">·</i> <span class="off${off[1]}">${off[0]}</span>` : '');
   return `<li class="card${S.sel === t.id ? ' sel' : ''}${open ? ' open' : ''}" id="c_${t.id}" data-id="${t.id}">
     <div class="chead" data-head="${t.id}">
-      ${i == null ? '<div class="rank num na" title="Nicht in deiner Rangliste (Filter)">–</div>' : `<div class="rank num">${i + 1}</div>`}
+      ${i == null ? '<div class="rank num na" title="Nicht in deiner Rangliste (Filter)">–</div>' : `<div class="rank num${i >= 99 ? ' rk3' : ''}">${i + 1}</div>`}
       <div class="cmain">
         <div class="ttl"><h3><button type="button" data-tog="${t.id}" aria-expanded="${open}" aria-controls="cb_${t.id}">${esc(t.name)}</button></h3><button class="fav" type="button" data-fav="${t.id}" aria-pressed="${fav}" aria-label="${fav ? 'Aus Favoriten entfernen' : 'Als Favorit merken'}" title="${fav ? 'Favorit' : 'Merken'}">${fav ? '★' : '☆'}</button>${done ? `<span class="done" title="Gemacht: ${esc(done)}" aria-label="Gemacht: ${esc(done)}">✓</span>` : ''}</div>
         <p class="sub">${sub}</p>
@@ -2893,18 +2894,27 @@ function setupAutoRefresh() {
 const corrMin = (sec, m) => { if (sec == null) return null; const v = sec ? (m / 1000) / (sec / 3600) : 0; const f = v <= 60 ? 1 : Math.max(0.82, 1 - 0.18 * (v - 60) / 25); return sec * f / 60; };
 /* Passstatus (TCS über conditions.json) → P.pst. Gesperrt heisst: laut TCS geschlossen, ohne Status die übliche Wintersperre (w).
    Parkplätze hinter dem Ende der offenen Strasse (net.on aus pipeline/drive_net.py): bis net.walk km zu Fuss (P.walk), weiter weg mit
-   dem Auto nicht erreichbar (P.blk). Ändert sich, welche Pässe gesperrt sind, werden die Live-Fahrzeiten neu gerechnet. */
+   dem Auto nicht erreichbar (P.blk). Ändert sich, welche Pässe gesperrt sind, werden die Live-Fahrzeiten neu gerechnet.
+   Wechselt das Ende mit der Räumung (Susten), hat der Pass Enden zur Auswahl (N.P[p][6], vom Tal zum Pass): es gilt der oberste Ort,
+   der im TCS-Text steht, sonst der Standard. Liegt ein Parkplatz hinter beiden Enden, zählt das nähere. */
 let PASS_SIG = null;
+function passEnd(L, txt) {
+  let k = Math.max(0, L.findIndex(e => e[2]));
+  L.forEach(([, re], i) => { if (re && txt && new RegExp(re, 'i').test(txt)) k = i; });
+  return k;
+}
 function passState() {
   const N = P.net, st = (C && C.passes && C.passes.p) || {};
-  P.pst = N ? N.P.map(([, , name, w, a, b]) => { const s = st[name]; return {name, w, a, b, s:s ? s[0] : null, txt:(s && s[1]) || '', closed:s ? s[0] === 'c' : !!w}; }) : [];
-  const blk = new Map(), walk = new Map();
-  for (const [j, p, km, side] of (N && N.on) || []) {
-    const x = P.pst[p]; if (!x.closed) continue;
-    const m = km > N.walk ? blk : walk, e = {p, km, end:side ? x.b : x.a}, o = m.get(j);
-    if (!o || km < o.km) m.set(j, e);
+  P.pst = N ? N.P.map(([, , name, w, a, b, X]) => {
+    const s = st[name], txt = (s && s[1]) || '', e = X ? X.map(L => passEnd(L, txt)) : [0, 0];
+    return {name, w, a:X ? X[0][e[0]][0] : a, b:X ? X[1][e[1]][0] : b, e, s:s ? s[0] : null, txt, closed:s ? s[0] === 'c' : !!w};
+  }) : [];
+  const best = new Map(), blk = new Map(), walk = new Map();
+  for (const [j, p, km, side, e = 0] of (N && N.on) || []) {
+    const x = P.pst[p]; if (!x.closed || x.e[side] !== e) continue;
+    const o = best.get(j); if (!o || km < o.km) best.set(j, {p, km, end:side ? x.b : x.a});
   }
-  for (const j of blk.keys()) walk.delete(j);
+  for (const [j, v] of best) (v.km > N.walk ? blk : walk).set(j, v);
   P.blk = blk; P.walk = walk;
   const sig = P.pst.map(x => x.closed ? 1 : 0).join('');
   if (PASS_SIG != null && sig !== PASS_SIG) {
