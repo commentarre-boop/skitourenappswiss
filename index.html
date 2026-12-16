@@ -81,6 +81,7 @@ input[type=text]:focus,input[type=search]:focus{outline:2px solid var(--acc);out
 :root[data-theme=dark] .seg button[aria-pressed=true]{background:#2f6fd6}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .seg button[aria-pressed=true]{background:#2f6fd6}}
 .seg button small{opacity:.75;margin-left:4px;font-size:12px}
+.seg button[aria-pressed=true] small{opacity:1}   /* Dunkel: weiss 75 % auf #2f6fd6 nur 3,4:1 */
 /* Regler: einheitlich, gefüllte Spur bis zum Knopf (--p) */
 input[type=range]{-webkit-appearance:none;appearance:none;width:160px;height:28px;margin:0;background:transparent;--p:50%;cursor:pointer}
 input[type=range]:focus{outline:none}
@@ -339,6 +340,22 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .seg button i.aw{position:absolute;top:2px;right:2px;width:14px;height:14px;font-size:10px}
 .seg button.aw{position:relative}
 .hint.aoh{border-color:var(--mid);border-style:dashed}
+/* Heikel: vorher Skitourenguru prüfen (guruOf) */
+.sg-box{margin:10px 0 0;padding:12px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--mid) 55%,var(--bg));background:color-mix(in srgb,var(--mid) 8%,var(--bg));font-size:14px;line-height:1.4}
+.sg-box p{margin:0}
+.sg-box p+p{margin-top:4px}
+.sg-box .sg-h{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin-bottom:2px}
+.sg-i{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;background:var(--mid);color:var(--bg);font:normal 800 12px/1 system-ui,sans-serif;font-style:normal}
+.sg-box .sg-n{color:var(--mut)}
+.sg-box .sg-k{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--mut);font-size:13px;margin-top:6px}
+.sg-d{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.sg-dg{background:var(--good)}.sg-dm{background:var(--mid)}.sg-db{background:var(--bad)}
+.sg-box .sg-a{margin-top:10px;min-height:44px}
+.sub .sg-chk{color:var(--mid);font-weight:650;white-space:nowrap}
+.best .sg-bb{margin-top:8px}
+.best .sg-bb a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border:1px solid rgb(255 255 255/.55);border-radius:10px;color:#fff;font-weight:700;text-decoration:none}
+.best .sg-bb a:hover{background:rgb(255 255 255/.1)}
+.best .sg-bb .sg-i{background:#f2a54d;color:#3a1f00}
 /* Lawinen-Rosette */
 .rose{display:flex;gap:12px;align-items:flex-start;margin:10px 0 0;font-size:14px}
 .rose svg{flex:none}
@@ -1053,13 +1070,14 @@ function evalAval(t, day, Lx) {
   for (const z of zones) {
     // Ausblick: geschätzte Stufe für das Band mit der Bulletin-Stufe, die übrigen Bänder mit demselben Abstand darunter
     const L = Lx == null ? z.L : clamp(Lx - (Lb - z.L), 1, 5);
-    // Steilheit, die bei dieser Stufe noch vertretbar ist (Stufe 2: 40°, 3: 35°, 4: 30°); Haltung "vorsichtig": 5° flacher
-    const allowed = (L >= 4.67 ? 25 : 50 - 5 * L) - (S.mode ? 5 : 0);
+    // Steilheit, die bei dieser Stufe noch vertretbar ist (Stufe 2: 40°, 3: 35°, 4: 30°); Haltung "vorsichtig": 5° flacher.
+    // Unterstufen sind Drittel (3− = 2.666…): Grenzen wie 2.66 liegen knapp darunter, damit 3− nicht durch die Rundung fällt.
+    const allowed = (L >= 4.66 ? 25 : 50 - 5 * L) - (S.mode ? 5 : 0);
     const slope = split ? slopeIn(t, z.z0, z.z1) : slopeOf(t), mg = allowed - slope;
     const base = L <= 2 ? 100 - (L - 1) * 18 : L <= 3 ? 82 - (L - 2) * 34 : L <= 4 ? 48 - (L - 3) * 36 : Math.max(0, 12 - (L - 4) * 12);
     const adj = mg >= 3 ? 0 : mg >= 0 ? -(3 - mg) * 5 : -15 + mg * 8;
     Object.assign(z, {L, allowed, slope, margin:mg, score:clamp(base + adj, 0, 100),
-      amp:(L >= 3.67 || mg < -1.5) ? 'bad' : (mg < 1.5 || L >= 2.67) ? 'mid' : 'good'});
+      amp:(L >= 3.66 || mg < -1.5) ? 'bad' : (mg < 1.5 || L >= 2.66) ? 'mid' : 'good'});
   }
   // Stufe und Gefahrenstellen: Band mit der höchsten Stufe; Wertung und Steilheit: ungünstigstes Band
   const top = zones.reduce((a, z) => z.L > a.L || (z.L === a.L && sev(z.flag) > sev(a.flag)) ? z : a);
@@ -1292,18 +1310,64 @@ function aoWhy(r) {
   else if (a.tu < 0) why.push('SLF erwartet sinkende Gefahr');
   return why.join(', ');
 }
+/* Heikel: vorher Skitourenguru prüfen. Skitourenguru bewertet jeden Abschnitt der Route (auch kurze Steilstellen) mit Stufe,
+   Gefahrenstellen und Gelände und kann deshalb deutlich kritischer sein als diese Wertung, die mit der steilsten längeren
+   Stelle rechnet. Gilt für grüne und orange Touren, wenn in einem Höhenband, in dem die Route durch Gefahrenstellen führt:
+   - kurze Stellen (Hangneigungskarte, auch unter 50 m) steiler sind als bei dieser Stufe vertretbar (kurz),
+   - Altschnee ab Stufe 2+ gemeldet ist und die Route Stellen ab 35° hat (alt),
+   - Stufe 3− oder höher gilt und die Route Stellen ab 30° hat (l3).
+   Nur ein Hinweis, die Wertung bleibt gleich. Rückgabe {kurz:{c, m, L, allowed}, alt:{L}, l3:{L}} (fehlende Gründe null) oder null. */
+const GCL = [30, 35, 40, 45];   // Klassen von t.steep (Meter ab 30°, 35°, 40°, 45°)
+function guruOf(r) {
+  const {t, av} = r;
+  if (r.verdict === 'bad' || av.L == null || !av.b) return null;
+  const Z = av.zones || [{z0:t.startElev, z1:t.elev, L:av.L, allowed:av.allowed, slope:av.slope, flag:av.flag}];
+  const st = t.steep || [], zs = t.zs || [];
+  // Klasse c kommt im Band vor: laut Profil (t.zs); zeigt das Profil sie gar nicht (zu kurz), zählt sie in jedem Band
+  const has = (c, z) => (st[GCL.indexOf(c)] || 0) > 0 && (!zs.some(e => e[0] >= c) || zs.some(e => e[0] >= c && e[2] >= z.z0 && e[1] <= z.z1));
+  const pwl = av.b.pr.filter(p => p.t === 'persistent_weak_layers' && (!p.asp.length || p.asp.some(a => t.aspects.includes(a))));
+  let kurz = null, alt = null, l3 = null;
+  for (const z of Z) {
+    if (z.flag != null) continue;   // ausserhalb der Gefahrenstellen oder nur andere Hänge
+    const c = GCL.find(c => c + 2.5 > Math.max(z.allowed, z.slope) && has(c, z));
+    if (c && (!kurz || c - z.allowed > kurz.c - kurz.allowed)) kurz = {c, m:st[GCL.indexOf(c)], L:z.L, allowed:z.allowed};
+    if (z.L >= 2.3 && has(35, z) && pwl.some(p => (p.lo == null || z.z1 > +p.lo) && (p.hi == null || z.z0 < +p.hi)) && (!alt || z.L > alt.L)) alt = {L:z.L};
+    if (z.L >= 2.66 && has(30, z) && (!l3 || z.L > l3.L)) l3 = {L:z.L};
+  }
+  return kurz || alt || l3 ? {kurz, alt, l3} : null;
+}
+const guruKurz = k => `kurze Stellen ab ${k.c}° (ca. ${k.m} m)`;
+/* Hinweisbox in der aufgeklappten Tour: Gründe, Einordnung, Farbskala von Skitourenguru, Link */
+function guruHTML(r) {
+  const g = guruOf(r); if (!g) return '';
+  const ca = r.ao && r.ao.cls !== 'stabil' ? 'ca. ' : '', why = [];
+  if (g.kurz) why.push(`${guruKurz(g.kurz)[0].toUpperCase()}${guruKurz(g.kurz).slice(1)}, steiler als bei Stufe ${ca}${lvTxt(g.kurz.L)} vertretbar (bis ${Math.round(g.kurz.allowed)}°).`);
+  if (g.alt) why.push(`Altschnee bei Stufe ${ca}${lvTxt(g.alt.L)} in den Gefahrenstellen der Route.`);
+  if (g.l3 && !(g.alt && g.alt.L >= g.l3.L)) why.push(`Stufe ${ca}${lvTxt(g.l3.L)} (erheblich) in den Gefahrenstellen der Route.`);
+  const later = r.day > bulletinDay() ? ` Für ${esc(dlab(r.day))} zeigt Skitourenguru die Lage erst mit dem Bulletin vom Vorabend (17 Uhr).` : '';
+  return `<div class="sg-box" role="note">
+    <p class="sg-h"><i class="sg-i" aria-hidden="true">!</i>Heikel: vorher Skitourenguru prüfen</p>
+    <p>${esc(why.join(' '))}</p>
+    <p class="sg-n">Skitourenguru bewertet jeden Abschnitt der Route einzeln und kann deutlich kritischer sein als diese Wertung.${later}</p>
+    <p class="sg-k"><span><i class="sg-d sg-dg"></i>Grün: geringes Risiko</span><span><i class="sg-d sg-dm"></i>Orange: erhöhtes Risiko</span><span><i class="sg-d sg-db"></i>Rot (über 2): hohes Risiko, lieber verzichten</span></p>
+    <a class="act sg-a" href="${esc(guruUrl(r.t))}">${ICONG}In Skitourenguru prüfen</a>
+  </div>`;
+}
 /* Steilheit in einer Zeile: Stufe der Zeile, Text. Quelle in Klammern nur, wenn das Stück am Stück (Karte) die Zahl bestimmt. */
 function steepPoint(r) {
   const {t, av, ao} = r, sl = av.slope ?? slopeOf(t), lim = Math.round(av.allowed), rc = runCls(t), Z = av.zones;
   const src = rc > slopeMapOf(t) && (!Z || Z.some(z => z.slope === rc)) ? ` (Hangneigungskarte: ${t.run[(rc - 35) / 5]} m am Stück über ${rc}°)` : '';
   const mg = Z ? Math.min(...Z.map(z => z.margin)) : av.margin;
   let k = mg < -1.5 ? 'bad' : mg < 1.5 ? 'warn' : 'good';
+  // Kurze Stellen steiler als vertretbar (guruOf): "Meist ok" statt "Steilheit passt", Zeile orange
+  const g = guruOf(r), sk = g && g.kurz;
   // Höhenbänder (Grenzen aus dem Bulletin): je Band Stufe und steilste Stelle
   const zl = z => z.z0 <= t.startElev ? `unter ${z.z1} m` : z.z1 >= t.elev ? `über ${z.z0} m` : `${z.z0}–${z.z1} m`;
   const zf = z => z.flag === 'out' ? ', ausserhalb der Gefahrenstellen' : z.flag === 'asp' ? ', Gefahrenstellen in anderen Hängen' : '';
-  let s = `${k === 'bad' ? 'Zu steil' : k === 'warn' ? 'Knapp' : 'Steilheit passt'}: ` + (Z
+  let s = `${k === 'bad' ? 'Zu steil' : k === 'warn' ? 'Knapp' : sk ? 'Meist ok' : 'Steilheit passt'}: ` + (Z
     ? Z.map((z, i) => `${zl(z)} (Stufe ${lvTxt(z.L)}${zf(z)}) ${i ? 'ca.' : 'steilste Stelle ca.'} ${z.slope}°, vertretbar bis ${Math.round(z.allowed)}°`).join('; ')
-    : `steilste Stelle ca. ${sl}°, vertretbar bis ${lim}°`) + src;
+    : `steilste Stelle ca. ${sl}°, vertretbar bis ${lim}°`) + src + (sk ? `; ${guruKurz(sk)}` : '');
+  if (sk && k === 'good') k = 'warn';
   // Ausblick: hält die Tour auch bei der oberen Schätzung der Gefahr?
   if (k !== 'bad' && ao && ao.cls !== 'stabil' && r.avHi && ao.hi > av.L + 0.1) {
     const hm = r.avHi.margin, hl = Math.round(r.avHi.allowed), lv = lvTxt(ao.hi);
@@ -1321,12 +1385,12 @@ function pointsOf(r) {
   const ao = r.ao && r.ao.cls !== 'stabil' ? r.ao : null, bulTxt = `Lawinenbulletin für ${wday}: ${wdOf(dayAdd(r.day, -1))} 17 Uhr`;
   if (av.L == null) add('warn', 'Lawinen: keine Angabe für diese Höhe, Bulletin lesen');
   else {
-    const lv = ao ? `Lawinen ${wday} ca. ${aoBand(ao)} (Schätzung, aktuelles Bulletin ${lvTxt(ao.L0)})` : `Lawinen ${lvTxt(av.main)} (${DNAME[Math.round(av.main)]})`, ok = av.amp === 'good';
+    const lv = ao ? `Lawinen ${wday} ca. ${aoBand(ao)} (Schätzung, aktuelles Bulletin ${lvTxt(ao.L0)})` : `Lawinen ${lvTxt(av.main)} (${DNAME[Math.round(av.main)]})`, ok = av.amp === 'good' && !guruOf(r);   // heikel (guruOf): nicht "ok"
     let k, s;
     if (av.flag === 'out') [k, s] = [ok ? 'good' : 'warn', `${lv}: Route ausserhalb der Gefahrenstellen`];
     else if (av.flag === 'asp') [k, s] = [ok ? 'good' : 'warn', `${lv}: Gefahrenstellen meist in anderen Hängen`];
-    else if (av.core && !ok) [k, s] = [av.L >= 3.67 ? 'bad' : 'warn', `${lv}: Route führt durch Gefahrenstellen`];
-    else [k, s] = [ok ? 'good' : av.L >= 3.67 ? 'bad' : 'warn', `${lv}${ok ? ': für diese Route ok' : ''}`];
+    else if (av.core && !ok) [k, s] = [av.L >= 3.66 ? 'bad' : 'warn', `${lv}: Route führt durch Gefahrenstellen`];
+    else [k, s] = [ok ? 'good' : av.L >= 3.66 ? 'bad' : 'warn', `${lv}${ok ? ': für diese Route ok' : ''}`];
     if (ao && ao.cls === 'stark' && k === 'good') k = 'warn';      // unsichere Lage: nicht grün
     add(k, s);
     if (ao) add(ao.cls === 'stark' ? k : 'info', `Grund: ${aoWhy(r) || 'Wetter bis dann'}. ${bulTxt}`);
@@ -1406,7 +1470,8 @@ function pointsOf(r) {
 /* Kopfzeile: Fazit in wenigen Worten. Bei Rot nur die Gründe für Rot, bei Orange die für Orange. */
 function headOf(r) {
   const {av, sn, wx} = r, red = [], mid = [];
-  const but = [hochOf(r.t) ? 'Hochtour über Gletscher' : '', r.above ? 'etwas über deinem Niveau' : ''].filter(Boolean).join(', ');
+  const but = [hochOf(r.t) ? 'Hochtour über Gletscher' : '', r.above ? 'etwas über deinem Niveau' : '',
+    r.verdict === 'good' && guruOf(r) ? 'heikel, vorher Skitourenguru prüfen' : ''].filter(Boolean).join(', ');
   if (r.verdict === 'good') return ['good', but ? `Gute Verhältnisse, aber: ${but}` : r.pow ? 'Top: Pulver und passende Lawinenlage' : 'Gute Wahl: Verhältnisse passen'];
   if (av.amp === 'bad') red.push(av.margin < -1.5 ? 'zu steil für die Lawinenlage' : 'Lawinengefahr zu hoch');
   else if (av.amp === 'mid' && (av.margin < 1.5 || !aoUnsure(r))) mid.push(av.margin < 1.5 ? 'Steilhänge knapp an der Grenze' : 'heikle Lawinenlage');
@@ -1584,6 +1649,7 @@ function cardHTML(r, i) {
   const sub = [esc(t.route), `<b>${t.elev} m</b>`, `<b>${t.ascent} Hm</b>`, `<b>${esc(gradeTxt(t))}</b>`, t.time ? `<b>${esc(fmtT(t.time))}</b>` : '', drive,
     t.gl ? `<span class="gl" title="Route ca. ${kmTxt(Math.round(t.gl / 100) / 10)} km auf Gletscher">${hochOf(t) ? 'Hochtour' : 'Gletscher'}</span>` : '',
     r.pow ? `<span class="pow" title="Ca. ${r.pow} cm Neuschnee, wenig Wind, kalt genug">Pulver wahrscheinlich</span>` : '',
+    r.verdict === 'good' && guruOf(r) ? '<span class="sg-chk" title="Heikle Stellen: vor dem Entscheid Skitourenguru prüfen (Tour aufklappen)">Skitourenguru prüfen</span>' : '',
     r.pv && r.wx.chance != null ? `<span class="pvc" title="Vorschau: Chance auf trockenes Wetter und Wind unter 40 km/h">Tourenwetter ${r.wx.chance} %</span>` : '']
     .filter(Boolean).join('&nbsp;<i aria-hidden="true">·</i> ') + (off ? `&nbsp;<i aria-hidden="true">·</i> <span class="off${off[1]}">${off[0]}</span>` : '');
   return `<li class="card${S.sel === t.id ? ' sel' : ''}${open ? ' open' : ''}" id="c_${t.id}" data-id="${t.id}">
@@ -1603,6 +1669,7 @@ function bodyHTML(r) {
   const {t} = r;
   return `${pvHTML(r)}
     ${sumHTML(r)}
+    ${guruHTML(r)}
     ${planHTML(r)}
     ${descHTML(t)}
     <div class="acts">${LIVE_OK ? `<button class="act" type="button" data-3d="${t.id}">${ICON3D}3D-Gelände</button>` : `<a class="act" href="${map3dUrl(t)}">${ICON3D}3D-Karte</a>`}<a class="act" href="${esc(guruUrl(t))}">${ICONG}Skitourenguru</a><a class="act" href="${esc(reportUrl(t))}" title="Aktuelle Tourenberichte auf gipfelbuch.ch und hikr.org (Websuche)">${ICONR}Berichte</a>${t.sac && /^https:\/\/www\.sac-cas\.ch\//.test(t.sac) ? `<a class="act" href="${esc(t.sac)}">${ICONS}SAC-Route</a>` : ''}${LIVE_OK ? `<button class="act" type="button" data-gpx="${t.id}">${ICONDL}GPX</button>` : ''}${shareBase() ? `<button class="act" type="button" data-share="${t.id}">${ICONSH}Teilen</button>` : ''}</div>
@@ -1758,7 +1825,8 @@ function bestHTML(r) {
   return `<div class="best"><div><div class="k">${head} für ${esc(dlab(DAYS[S.day]))}</div><h2>${esc(t.name)}</h2></div>
     ${scoreHTML(r, r.pv ? `Vorschau: je nach Wetter ${r.lo}–${r.hi}` : '')}
     <p>${esc(t.route)} · ${t.ascent} Hm · ${esc(gradeTxt(t))} · ${drive}</p>
-    <p class="bf">${factsOf(r).concat(r.pv && wx.chance != null ? [`Tourenwetter ${wx.chance} %`] : []).map(x => `<span class="nw">${esc(x)}</span>`).join(' · ')}</p></div>`;
+    <p class="bf">${factsOf(r).concat(r.pv && wx.chance != null ? [`Tourenwetter ${wx.chance} %`] : []).map(x => `<span class="nw">${esc(x)}</span>`).join(' · ')}</p>
+    ${guruOf(r) ? `<p class="sg-bb"><a href="${esc(guruUrl(t))}"><i class="sg-i" aria-hidden="true">!</i>Heikel: vorher in Skitourenguru prüfen</a></p>` : ''}</div>`;
 }
 
 /* Tage nach dem Bulletin, an denen sich die Lawinenlage bei vielen Touren deutlich ändern kann ({Tag: Anteil in %}, ab 25 %).
